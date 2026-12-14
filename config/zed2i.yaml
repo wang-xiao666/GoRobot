@@ -1,0 +1,17 @@
+system: system.yaml
+camera_id: zed2i
+camera:
+  resolution: HD720
+  fps: 60
+  depth_mode: NEURAL
+  depth_confidence: 90  # SDK cost from 0 (best) to 100
+  frame_guard: true  # Skip suspect live stereo frames before display and inference
+  serial: null
+pose_model: full  # lite, full, heavy
+preview:
+  enabled: true
+  endpoint: tcp://127.0.0.1:5862
+  width: 640
+  height: 360
+  fps: 15
+  jpeg_quality: 80

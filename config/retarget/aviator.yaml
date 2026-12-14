@@ -1,0 +1,97 @@
+robot_id: aviator
+urdf: ../../models/urdf/aviator.urdf
+camera_id: zed2i
+coordinates: auto
+camera_to_base: [[0, 0, -1], [1, 0, 0], [0, -1, 0]]
+reference_frame:
+  mode: torso  # camera, torso_yaw, torso
+  compensate_yaw: true
+  compensate_pitch: true
+  compensate_roll: true
+  use_depth: true
+  adaptive_filter: true
+  fallback: shoulder_yaw
+  max_speed_deg_s: 160
+  predict_ms: 120
+startup_frames: 3
+confidence: 0.55
+model_fallback: true
+reconstruction: true  # operator bone lengths, overlap and short elbow occlusions
+bimanual:
+  palm_links: {left: left_plam_force_sensor, right: right_plam_force_sensor}
+  near_m: 0.18
+  far_m: 0.34
+  wrist_clearance_m: 0.17
+  max_adjust_m: 0.17
+filters:
+  body_response: [0.55, 1.2]  # cutoff multipliers at rest and during motion
+  # One Euro [minimum cutoff in Hz, speed coefficient]
+  shoulder: [1.0, 3.0]
+  elbow: [1.3, 4.0]
+  wrist: [1.5, 5.0]
+  palm: [1.25, 0.45]
+  finger: [1.6, 2.0]
+  thumb: [1.3, 1.8]
+  deadband: 0.025
+shoulder_ik:
+  speed_deg_s: [150, 210, 180]  # shoulder, elbow, wrist
+  max_step_deg: 6
+  shoulder_budget: [0.5, 60]  # seconds, maximum cumulative degrees per shoulder axis
+trajectory:
+  # [maximum acceleration, maximum jerk], velocity also respects shoulder_ik
+  arm: [150, 8500]
+  hand: [85, 6000]
+max_jump_m: 0.16
+sides:
+  left:
+    arm:
+      base: aircraft
+      tip: l_base_link
+      elbow: AR5-5_07L-W4C4A2_link4
+      home: [0.412904691413689, 1.78023583703422, -1.81881755433862, 2.21576529857688, 0.246532716014428, -0.056955343292378, -0.313994005644835]
+      anatomy:
+        shoulder: AR5-5_07L-W4C4A2_link2
+        wrist: AR5-5_07L-W4C4A2_link6
+        flexion_joint: AR5-5_07L-W4C4A2_joint_4
+        bend_sign: 1
+        straight_deg: 12
+        mono_straight_deg: 26
+      palm: {forward: [0, 0, 1], index_side: [0, -1, 0]}
+      continuity: 0.018
+      orientation_weight: 0.045
+      elbow_weight: 0.8
+    hand:
+      base: l_base_link
+      joints:
+        left_thumb_1_joint: opposition
+        left_thumb_2_joint: thumb
+        left_index_1_joint: index
+        left_middle_1_joint: middle
+        left_ring_1_joint: ring
+        left_little_1_joint: little
+  right:
+    arm:
+      base: aircraft
+      tip: r_base_link
+      elbow: AR5-5_07R-W4C4A2_link4
+      home: [-0.369799332513875, 1.78023583703422, 1.78530003549256, 2.15232258026689, -0.124879610953531, -0.13055601456795, 0.188511739431293]
+      anatomy:
+        shoulder: AR5-5_07R-W4C4A2_link2
+        wrist: AR5-5_07R-W4C4A2_link6
+        flexion_joint: AR5-5_07R-W4C4A2_joint_4
+        bend_sign: 1
+        straight_deg: 12
+        mono_straight_deg: 26
+      palm: {forward: [0, 0, 1], index_side: [0, 1, 0]}
+      continuity: 0.018
+      orientation_weight: 0.045
+      elbow_weight: 0.8
+    hand:
+      base: r_base_link
+      joints:
+        right_thumb_1_joint: opposition
+        right_thumb_2_joint: thumb
+        right_index_1_joint: index
+        right_middle_1_joint: middle
+        right_ring_1_joint: ring
+        right_little_1_joint: little

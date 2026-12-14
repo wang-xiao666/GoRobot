@@ -1,0 +1,9 @@
+/build/
+/recordings/
+/.deps/
+/.venv/
+__pycache__/
+*.pyc
+*.svo
+*.svo2
+MUJOCO_LOG.TXT

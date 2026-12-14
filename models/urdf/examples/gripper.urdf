@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<robot name="gripper">
+  <link name="mount"/><link name="a"/><link name="b"/>
+  <joint name="jaw" type="prismatic">
+    <parent link="mount"/><child link="a"/><axis xyz="0 1 0"/>
+    <limit lower="0" upper="0.04" velocity="0.1" effort="20"/>
+  </joint>
+  <joint name="follower" type="prismatic">
+    <parent link="mount"/><child link="b"/><axis xyz="0 1 0"/>
+    <limit lower="-0.04" upper="0" velocity="0.05" effort="20"/>
+    <mimic joint="jaw" multiplier="-1"/>
+  </joint>
+</robot>

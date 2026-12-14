@@ -1,0 +1,26 @@
+robot_id: gantry_pair
+camera_to_base: [[0, 0, -1], [1, 0, 0], [0, -1, 0]]
+sides:
+  left:
+    prefix: L_
+    arm: &gantry
+      urdf: ../../models/urdf/examples/gantry.urdf
+      base: world
+      tip: plate
+      home: [0, 0, 0, 0, 0, 0]
+      origin_m: [-0.2, 0, 0.075]
+      scale: 0.7
+      radius_m: 0.55
+      palm: {forward: [0, 0, 1], index_side: [0, -1, 0]}
+      tool_xyz: [0.02, 0, 0]
+    hand: &gripper
+      urdf: ../../models/urdf/examples/gripper.urdf
+      base: mount
+      joints:
+        jaw: {feature: grasp, open: 0.04, closed: 0}
+  right:
+    prefix: R_
+    arm:
+      <<: *gantry
+      palm: {forward: [0, 0, 1], index_side: [0, 1, 0]}
+    hand: *gripper

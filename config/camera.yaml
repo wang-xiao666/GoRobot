@@ -1,0 +1,49 @@
+# 相机设备、采集格式与检测参数；每次只启用一种码的检测器。
+# 由 nodes/camera/main.py 读取（--config 默认指向本文件）。
+camera:
+  model: "D436"          # 型号标签；多设备时按名称子串匹配选择（不区分大小写）
+  serial: ""             # 序列号；非空则精确选择该设备（优先于 model）
+  width: 1280            # 彩色流分辨率
+  height: 720
+  fps: 30
+  color_exposure: 80     # RGB 手动曝光，SDK 原始单位；调小更暗，null 恢复自动曝光；重启生效
+  depth:                 # recording.yaml 对应源 record_depth=true 时才启用 Z16；fps 沿用彩色流
+    width: 1280
+    height: 720
+  warmup_s: 0          # 启动后跳过发布的热身秒数（0 禁用）
+
+detector:
+  type: "apriltag"      # apriltag | charuco；切换此项即可选择识别哪一种码
+
+steering_wheel:
+  enabled: true
+  calibration_file: "steering_wheel_calibration.yaml" # 相对本 camera.yaml；文件更新后约 1 秒自动重载
+
+visualization:
+  show: false           # 实时视频：识别框/角点、坐标轴、位置(m)、姿态角(deg)；--show 临时开启
+  print_pose: true      # 终端原地刷新码位姿及方向盘运动；--no-print-pose 关闭，无需桌面
+  print_interval_s: 0.5 # 打印限频；检测状态变化立即输出
+
+apriltag:
+  family: "tag36h11"
+  tag_id: 0             # 用户提供的 AprilTag 示例只处理 ID=0
+  tag_size_m: 0.12      # Apriltag120id0.pdf 黑边外尺寸，不含白边；按实际打印尺寸校准
+  use_distortion: false # 与用户提供示例一致；彩色帧若未经去畸变，应按实际标定改为 true
+  min_decision_margin: 0.0
+  confidence_margin: 50.0 # decision_margin 达到此值时报告 confidence=1；启发式指标
+
+charuco:
+  board_size: [5, 5]        # 格子数 (列, 行)
+  square_length: 0.016      # 方块边长，米
+  marker_length: 0.015      # 标记边长，米
+  dictionary: "DICT_4X4_50" # cv2.aruco 预定义字典名
+  min_corners: 6            # solvePnP 所需最少角点
+
+# 与 Logger 5557 PUSH/PULL 完全独立；由 monitor 通过 SUB 读取。
+preview:
+  enabled: true
+  endpoint: tcp://127.0.0.1:5861
+  width: 640
+  height: 360
+  fps: 15
+  jpeg_quality: 80

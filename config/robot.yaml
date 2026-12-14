@@ -1,0 +1,123 @@
+# Aviator 双臂控制配置。
+# 路径相对于本 YAML 文件所在目录解析；修改后需重启控制程序生效。
+
+# manipulator 固定连接 Rokae；simulation 实现同一设备接口。通过启动的节点选择真机/仿真。
+# 以下模型与窗口选项仅供 simulation 使用；完整模型包含双臂和双手。
+model: ../models/mjcf/aviator.xml
+viewer: true
+
+# 启动时轮盘的实际初始位形；真机声明软件参考，仿真同时设置轮盘关节初值。
+# 沿用原几何零位，不改变 grasp.json。摇杆中位对应 displacement=-0.080 m。
+wheel_initial:
+  angle: 0.0              # rad
+  displacement: -0.080    # m，允许 [-0.150, 0]
+
+# 抓握接近时的轮盘位形来源。缺省 wheel_initial：沿用设备当前参考（启动时由上方初值设置）。
+# camera：每次抓取指令后，回 home 完成、规划接近前等待新相机帧；初始化时不采集。
+# Core 根据设备后端自动选择真实或仿真相机；--simulation 无需连接真实相机。
+# 换算 angle=-theta_rad，displacement=-translation_along_axis_m-0.080，不叠加 wheel_initial。
+# 本次抓握固定使用该位形，并随轨迹同步软件参考；不改变仿真启动时实体轮盘的初值。
+grasp_wheel:
+  source: camera   # wheel_initial | camera
+  camera_id: cockpit
+  max_age_ms: 200         # 相机采集时间距当前时间的上限，20..1000 ms
+  wait_timeout_ms: 2000   # 等待新有效帧的上限，max_age_ms..10000 ms；失败则终止本次抓握
+
+rokae:
+  # 真机只有双臂反馈：轮盘位形使用指令参考，lock/unlock 仅切换软件控制阶段。
+  grasp_mode: open_loop
+  # 真机和仿真共用双臂关节刚度；顺序为 J1...J7，单位 Nm/rad。
+  # 仿真附加阻尼为 80*sqrt(K/1000) Nm·s/rad，修改后重启生效。
+  joint_stiffness: [500, 500, 500, 500, 50, 50, 50]
+  # FOLLOWING 使用下列刚度；即使与默认数值相同，也执行暂停、设置和恢复。
+  # 退出时恢复 joint_stiffness，缺省时沿用默认刚度。
+  # following_joint_stiffness: [0.01, 500, 0.01, 0.01, 0.01, 0.01, 0.01]
+  following_joint_stiffness: [500, 500, 500, 500, 50, 50, 50]
+  # joint_stiffness: [0.01, 500, 0.01, 0.01, 0.01, 0.01, 0.01]
+  # 每臂分别指定控制器 IP 和上位机本地 IP；本地地址须已配置在对应网卡上。
+  # 建议使用有线连接；此处配置不会修改上位机网卡地址。
+  left_ip: 192.168.1.160
+  right_ip: 192.168.2.160
+  left_local_ip: 192.168.1.100
+  right_local_ip: 192.168.2.100
+
+# 控制用 URDF：包含双臂运动链、物理关节限位及 14 个驱动的硬件映射。
+urdf: ../models/urdf/aviator.urdf
+# 碰撞检查也使用上述完整 URDF，无需独立碰撞模型或 SRDF。
+# 检查接口目前只提供双臂/轮盘位置，手指按 URDF 零位检查。
+# Core 有限轨迹及设备端 Servo 的规划碰撞检查，仿真/真机共用；省略时默认 true。
+# false 跳过所有规划碰撞检查（含自碰撞、双臂互碰和环境碰撞），不加载碰撞模型。
+# 关节位置限位、通信超时和 SDK 故障检查仍生效；不改变控制器自身保护。
+collision_check_enabled: false
+
+# 抓取配置：圆柱工具尺寸、法兰到工具的变换、把手几何及左右抓取位姿。
+# 其中位置/尺寸单位为 m，四元数顺序为 [w, x, y, z]。
+grasp: grasp.json
+
+# 姿态配置：双臂初始角度、接近逆解种子及 J2 范围，角度单位为度。
+# 当前 J2 要求为 85°～94°，规划时向内预留 0.5° 跟踪余量。
+posture: posture.json
+
+# Ruckig 自动计算时长；以下为关节峰值约束，两臂共用同步轨迹。
+# Managed STANDBY requires actual joint positions within this tolerance of home (rad).
+home_position_tolerance: 0.15
+home_speed: 0.8          # 当前位置 → home，rad/s
+approach_speed: 0.8      # home → 最终抓握位置，rad/s
+joint_acceleration: 1.5  # Home、连续抓握接近及刚度切换前目标同步的关节加速度上限，rad/s²
+joint_jerk: 2.0          # Home、连续抓握接近及刚度切换前目标同步的关节加加速度上限，rad/s³
+
+# 真机刚度切换前，双臂回调采用实测保持目标后的驻留时间，单位 s，必须为有限正数。
+# 不包含旧目标平滑同步到实测角度的时间；驻留完成后才暂停实时控制并切换刚度。
+impedance_hold_duration: 0.5  # 500 ms
+
+# 松开后的笛卡尔撤离时长，单位 s，必须 >= 1。
+# 抓握接近使用 Ruckig 自动计算时长，不使用此参数。
+final_approach_duration: 3.0
+
+# 轨迹规划采样间隔，单位 s，允许范围为 (0, 0.05]；0.02 对应 20 ms。
+# 每个采样点求双臂逆解，并检查关节限位和速度；启用碰撞检查时还检查采样点及中点碰撞。
+# 采样越密，规划计算量越大。底层伺服控制周期独立，为 1 ms。
+planning_period: 0.05
+
+# 各机械臂关节的轨迹规划速度上限，单位 rad/s。
+# Home/Approach/MoveWheel 取本值与 URDF 限位中的较小值。
+# Servo 轮盘跟踪不按这些关节参数拦截；关节接管遵守 joint_speed 上限。
+# 两阶段均保留底层指令防跳变保护。
+joint_speed: 2.9
+
+# 后端故障/通信失效时的关节制动加速度上限，单位 rad/s²。
+# 正常 Servo 停止/输入超时由 Ruckig 按下列轮盘加速度和 jerk 约束减速。
+# 双臂用同一个减速比例；停止后保持最终指令，不跳到实测角度。
+# 反馈故障或制动路径不安全时直接停止 SDK 控制。
+stop_acceleration: 4.0
+
+# 不按关节跟踪偏差中止运动；仍检查反馈时效、关节限位和 SDK 故障。
+# Direct Demo 的 home 仅确认停稳；Managed 回 home 另检查 home_position_tolerance，超时停止。
+
+# 运动结束后的开环驻留时间，单位 s。统一仿真与真机：只按时间等待运动收尾，
+# 不校验轮盘是否停稳；期间保留取消/故障/肘部安全检查。
+settle_duration: 0.2
+
+# v=1 时的轮盘速度上限；MoveWheel 自动协调时间并受各关节速度进一步约束。
+wheel_angular_speed: 3.0   # rad/s
+wheel_linear_speed: 2.5   # m/s
+
+# Servo 在线规划的轮盘加速度、加加速度上限；换目标时继承当前速度/加速度。
+# 以下为保守起始值，不能仅增大轮盘约束而忽略关节限位和奇异位形。
+wheel_angular_acceleration: 30.0  # rad/s²
+wheel_linear_acceleration: 20.0 # m/s²
+wheel_angular_jerk: 300.0        # rad/s³
+wheel_linear_jerk: 200.0       # m/s³
+
+# 刚度恢复首帧保持新鲜实测关节角；随后从保持角度直接规划到当前绝对目标。
+# 接管共用 wheel_angular_speed/acceleration/jerk 作为关节空间响应参数，
+# 速度额外受 joint_speed 与 URDF 限制；不再单设 servo_takeover 低速阶段。
+# wheel_linear_* 仍用于正常轮盘位移跟踪，不能将 m/s 直接用作关节 rad/s。
+
+# CONTROL 使用最新目标覆盖：Core 不预填充或发送未来 Servo 轨迹。
+# manipulator/simulation 每次双臂消费完成后，以 1 ms 步长执行一次 Ruckig + IK。
+# servo_period 只控制直接摇杆/相机入口的目标更新节拍及旧后端兼容路径；不增加执行提前量。
+servo_period: 0.01
+# 原 servo_prefill_ms / servo_lookahead_ms 已从生产配置移除，最新目标模式不读取它们。
+# 按 Core 接纳输入的单调时间计时，重发目标不续期；超时立即开始 Ruckig 减速后保持。
+servo_timeout: 0.25

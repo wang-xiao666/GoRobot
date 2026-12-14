@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!-- Kinematic fixture. Cartesian slides followed by a spherical wrist. -->
+<robot name="gantry">
+  <link name="world"/><link name="x"/><link name="y"/><link name="z"/>
+  <link name="pan"/><link name="tilt"/><link name="plate"/>
+  <joint name="rail" type="prismatic">
+    <parent link="world"/><child link="x"/><axis xyz="1 0 0"/>
+    <limit lower="-0.3" upper="0.3" velocity="0.3" effort="50"/>
+  </joint>
+  <joint name="cross" type="prismatic">
+    <parent link="x"/><child link="y"/><axis xyz="0 1 0"/>
+    <limit lower="-0.3" upper="0.3" velocity="0.3" effort="50"/>
+  </joint>
+  <joint name="lift" type="prismatic">
+    <parent link="y"/><child link="z"/><axis xyz="0 0 1"/>
+    <limit lower="-0.2" upper="0.2" velocity="0.3" effort="50"/>
+  </joint>
+  <joint name="yaw" type="continuous">
+    <parent link="z"/><child link="pan"/><axis xyz="0 0 1"/>
+    <limit velocity="2" effort="5"/>
+  </joint>
+  <joint name="pitch" type="revolute">
+    <parent link="pan"/><child link="tilt"/><axis xyz="0 1 0"/>
+    <limit lower="-1" upper="1" velocity="2" effort="5"/>
+  </joint>
+  <joint name="roll" type="continuous">
+    <parent link="tilt"/><child link="plate"/><axis xyz="1 0 0"/>
+    <limit velocity="2" effort="5"/>
+  </joint>
+</robot>
