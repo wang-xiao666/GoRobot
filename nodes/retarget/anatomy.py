@@ -3,6 +3,7 @@ import cv2
 import numpy as np
 
 from .human import unit
+from .filters import alpha
 from .kinematics import bounded_step, vector
 
 
@@ -94,6 +95,12 @@ class ShoulderIK:
                 raise ValueError("Shoulder IK requires fixed shoulder and wrist rotation centres")
         speeds = np.radians(vector(cfg["speed_deg_s"]))
         self.step = np.radians(float(cfg["max_step_deg"]))
+        self.recovery_step = np.radians(float(cfg.get("recovery_step_deg", cfg["max_step_deg"])))
+        self.quiet = np.radians(float(cfg.get("model_quiet_deg", 0.)))
+        self.quiet_hz = vector(cfg.get("model_quiet_hz", [.18, .10]), 2)
+        if (not 0 < self.recovery_step <= np.pi or not 0 <= self.quiet < np.pi or
+                min(self.quiet_hz) <= 0):
+            raise ValueError("Invalid recovery step or model smoothing range")
         if np.min(speeds) <= 0 or not 0 < self.step <= np.pi:
             raise ValueError("Invalid shoulder IK speed or step limit")
         arm.speed = np.minimum(arm.speed, np.repeat(speeds, [i, 1, len(self.distal)]))
@@ -180,10 +187,21 @@ class ShoulderIK:
         bounded_step(a, b, low, high, dq, np.arange(n))
         return dq, float(values[-1])
 
+    def damp_model(self, dq, step, dt, cutoff):
+        # Only attenuate small corrections. Open the filter as a group so
+        # an intentional movement keeps its direction even at high FPS.
+        span = min(self.quiet, .9*min(step))
+        ratio = np.clip(2*max(abs(dq))/span-1., 0., 1.)
+        gain = alpha(dt, cutoff)
+        dq *= gain+(1.-gain)*ratio*ratio*(3.-2.*ratio)
+
     def solve(self, arm, goal, orientation, elbow, dt, weights, hinge, state):
         an = self.anatomy
         i, target = hinge
-        step = np.minimum(arm.speed*dt, self.step)
+        recovering = "arm_recovered_ms" in state or "reacquired_ms" in state
+        limit = min(self.recovery_step, self.step) if recovering else self.step
+        step = np.minimum(arm.speed*dt, limit)
+        smooth = self.quiet and state.get("source") == "MODEL"
         low, high = np.maximum(arm.low-arm.q, -step), np.minimum(arm.high-arm.q, step)
         dq = np.zeros_like(arm.q)
         dq[i] = np.clip(target-arm.q[i], low[i], high[i])
@@ -216,6 +234,8 @@ class ShoulderIK:
             delta = reference-arm.q[:3]
             weight = np.clip((abs(reference[1])-.14)/.22, 0., 1.)
             dq[:3] += weight*(np.clip(delta, low[:3], high[:3])-dq[:3])
+        if smooth and not state.get("directed_motion"):
+            self.damp_model(dq[:i+1], step[:i+1], dt, self.quiet_hz[0])
         self.elapsed += dt
         while self.travel and self.travel[0][0] <= self.elapsed-self.window+1e-9:
             self.travel.pop(0)
@@ -231,6 +251,8 @@ class ShoulderIK:
             error = cv2.Rodrigues(orientation @ r.T)[0].ravel()
             dq[j], _ = self.angular_step(jac[3:6, j], error, arm.velocity[j], dt,
                                          arm.continuity/weights[3], low[j], high[j])
+            if smooth and not state.get("palm_motion") and not state.get("directed_motion"):
+                self.damp_model(dq[i+1:], step[i+1:], dt, self.quiet_hz[1])
         arm.velocity = dq/dt
         arm.q = np.clip(arm.q+dq, arm.low, arm.high)
         state.update(shoulder_sigma=sigma, shoulder_error_deg=float(np.degrees(

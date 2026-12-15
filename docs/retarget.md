@@ -2,6 +2,20 @@
 
 [运行方式](../README.md#骨骼遥操作) · [AVIATOR 整机配置](../config/retarget/aviator.yaml) · [分体机械臂与反向夹爪配置](../config/retarget/gantry.yaml)
 
+## 独立估计人体骨架
+
+可单独使用 `nodes.retarget.skeleton.HumanSkeleton`，无需加载机器人。每个相机会话持续复用一个实例。`frame.arms["left"].observation.body` 为滤波后的肩到腕、肩到肘两个向量。帧被拒绝时 `frame` 为 `None`，单臂暂时不可用时该侧 `body` 为 `None`。双臂的状态与真实观测时间分别保存在 `state` 和 `sample_us`。
+
+```python
+from nodes.retarget.skeleton import HumanSkeleton
+
+human = HumanSkeleton({"reference_frame": {"mode": "torso"}, "prediction_ms": 150})
+# 在接收相机消息的循环里调用，now_us 与相机使用同一单调时钟。
+frame = human.process(message, now_us, clock_id)
+```
+
+AVIATOR 已经启用该模块。自定义映射配置设置顶层 `reconstruction: true` 启用运动记忆。配置、状态颜色和录像对照测试见[独立人体骨架与运动记忆](teleop-optimization.md#独立人体骨架与运动记忆)。
+
 ## 操作者参考系
 
 AVIATOR 默认采用躯干绝对参考系。双髋可靠时使用胸廓三维朝向，坐姿遮挡髋部时根据肩线更新水平朝向。切换 `reference_frame.mode` 可选 `torso`、`torso_yaw` 或 `camera`，旧配置默认 `camera`。设置方法、补偿边界和测试结果见[躯干与肩带联合估计](teleop-optimization.md#躯干与肩带联合估计)。
@@ -48,6 +62,10 @@ AVIATOR 的双掌靠拢约束、肩部换解与累计行程限制、换机参数
 支持串联臂和树状手的 fixed、revolute、continuous、prismatic 关节。运动关节需要正的速度上限，非连续关节还需要明确的位置上下限。逐级折算 mimic 的倍率、偏移、限位和速度上限，包括负倍率。闭环并联机构或非线性传动需要另写运动学约束。
 
 ## 肩部映射和关节翻转
+
+若手抬到肩前出现翻转，先检查 `tracking` 中的 `human_flex_deg` 和 `depth_rejection`。`DEPTH_FOLD` 表示肩腕接近时拒绝了不可信的深度骨链。此时 `MODEL` 为模型实测降级，和使用历史外推的 `PREDICTED` 分开记录。判断条件和录像回放命令见[肩腕重叠引起的翻转](teleop-optimization.md#肩腕重叠引起的翻转)。
+
+`shoulder_ik.recovery_step_deg` 限制停跟或预测恢复时的首帧增量。`model_quiet_deg` 设为 0 可关闭模型骨链的小幅修正平滑。启用时 `model_quiet_hz` 两项分别控制肩肘组和腕部组的小幅修正响应。AVIATOR 使用 0.18 和 0.10 Hz。修正量增大时平滑逐渐退出，识别出连续同向动作时直接跟随。`directed_motion` 和 `palm_motion` 分别记录上肢与手掌的运动判断。
 
 AVIATOR 配置启用顶层 `shoulder_ik`。它适用于三个独立旋转轴组成的球肩、单轴肘和绕腕心转动的腕关节。加载时通过 URDF 正运动学检查关节顺序和旋转中心。其他结构可省略整段配置，沿用通用阻尼最小二乘求解。两种方式均保留绝对映射。
 

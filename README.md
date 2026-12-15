@@ -42,7 +42,9 @@ GOROBOT_COCKPIT_CAMERA=1 ./scripts/sim.sh
 
 ## 骨骼遥操作
 
-建议直接运行 `./scripts/teleop.sh`。正常观测直接映射，只有疑似遮挡才使用骨长辅助。需要预先提供骨长时可运行 `./scripts/teleop.sh --calibrate`，按卡通提示平举双臂，再屈肘向上。每步约 1 秒。完成后放松双臂，在相机窗口按空格开始。按 `C` 重新校准，按 `S` 跳过。默认启动时自动估计骨长。详见[校准动作图和重叠处理](docs/teleop-optimization.md#关节点重叠与人体骨长校准)。
+建议直接运行 `./scripts/teleop.sh`。AVIATOR 默认启用[独立人体骨架与运动记忆](docs/teleop-optimization.md#独立人体骨架与运动记忆)。双臂按躯干相对姿态绝对映射。肘腕短时遮挡时最多预测 150 ms，橙色圆环表示预测，红色表示保持。
+
+需要预先提供骨长时可运行 `./scripts/teleop.sh --calibrate`，按卡通提示平举双臂，再屈肘向上。每步约 1 秒。完成后放松双臂，在相机窗口按空格开始。按 `C` 重新校准，按 `S` 跳过。默认启动时自动估计骨长。详见[校准动作图和重叠处理](docs/teleop-optimization.md#关节点重叠与人体骨长校准)。
 
 默认启用[躯干与肩带联合估计](docs/teleop-optimization.md#躯干与肩带联合估计)，无需初始零位。相机窗口的 `Torso FULL` 表示补偿转腰和身体倾斜，`Torso YAW` 表示只更新水平朝向。髋部被桌面挡住时可继续转腰，完整前倾补偿需要双髋可见。长时间丢失双肩参考时双臂暂停跟随。
 

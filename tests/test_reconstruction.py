@@ -49,7 +49,7 @@ class ReconstructionTests(unittest.TestCase):
             m = Mapper(PROFILE)
             side = m.sides["left"]
             if not adaptive:
-                side.body_filter.response = (1., 1.)
+                m.skeleton.arms["left"].body_filter.response = (1., 1.)
             rng = np.random.default_rng(887)
             samples = []
             for i in range(1, 301):
@@ -83,7 +83,7 @@ class ReconstructionTests(unittest.TestCase):
         # Foreshortening alone must not cause a valid stereo observation
         # to be replaced. Include the old depth-quality switching point.
         guided, auto, direct = [Mapper(PROFILE) for _ in range(3)]
-        direct.sides["left"].reconstruct = False
+        direct.skeleton.arms["left"].reconstruct = False
         rng = np.random.default_rng(121)
         for i in range(1, 121):
             msg = camera(i)
@@ -201,7 +201,7 @@ class ReconstructionTests(unittest.TestCase):
         state = run(m, msg)
         self.assertTrue(state["arm"])
         self.assertEqual(state["fit"], "REBUILT")
-        wrist, elbow = m.sides["left"].fit.body
+        wrist, elbow = m.skeleton.arms["left"].fit.body
         self.assertLess(np.linalg.norm(elbow-[.3, 0., 0.]), .002)
         self.assertAlmostEqual(np.linalg.norm(wrist-elbow), .25)
         self.assertEqual(state["projection_weight"][1], 0.)
@@ -224,7 +224,7 @@ class ReconstructionTests(unittest.TestCase):
         errors = []
         for enabled in (False, True):
             m = Mapper(PROFILE)
-            side = m.sides["left"]
+            side = m.skeleton.arms["left"]
             side.reconstruct = enabled
             rng = np.random.default_rng(120)
             samples = []

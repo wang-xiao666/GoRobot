@@ -3,8 +3,9 @@ from collections import deque
 
 import numpy as np
 
-from .fusion import chain, projection, quality
+from .fusion import MAX_FLEX, chain, folded, projection, quality
 from .kinematics import vector
+from .memory import MotionMemory
 
 # Sample a circle of possible elbows, followed by a local angular refinement.
 _ANGLES = np.arange(96)*(2*np.pi/96)
@@ -26,7 +27,7 @@ def fit_elbow(lengths, wrist, prior, model, optical, weight, image):
     axis = wrist/d
     # Limit extreme folds to 160 degrees. Near full extension there is
     # only one solution, so do not try to normalize a zero plane normal.
-    d = np.clip(d, np.sqrt(a*a+b*b+2*a*b*np.cos(np.radians(160))), a+b)
+    d = np.clip(d, np.sqrt(a*a+b*b+2*a*b*np.cos(MAX_FLEX)), a+b)
     center = (a*a+d*d-b*b)/(2*d)
     radius = np.sqrt(max(0., a*a-center*center))
     if radius < 1e-6:
@@ -53,29 +54,85 @@ def fit_elbow(lengths, wrist, prior, model, optical, weight, image):
 
 
 class ArmFit:
-    def __init__(self):
+    def __init__(self, prediction_ms=150):
         self.history = deque(maxlen=35)
         self.body = None
-        self.velocity = np.zeros((2, 3))
+        self.motion = MotionMemory(prediction_ms)
         self.stamp = self.learned = 0
 
-    def accept(self, body, stamp):
-        # Called only after the motion outlier gate accepts a real sample.
-        dt = (stamp-self.stamp)*1e-6
-        if self.body is not None and 0 < dt < .2:
-            v = (body-self.body)/dt
-            v /= np.maximum(1., np.linalg.norm(v, axis=1)[:, None]/1.5)
-            self.velocity = .65*self.velocity + .35*v
-        else:
-            self.velocity.fill(0.)
+    def accept(self, body, stamp, confidence=(1., 1.)):
+        self.motion.update(body, stamp, confidence)
         self.stamp, self.body = stamp, body.copy()
 
     def predict(self, stamp):
-        age = (stamp-self.stamp)*1e-6
-        if self.body is None or not 0 < age < .15:
+        return self.motion.forecast(stamp)
+
+    def partial(self, pts, visible, field, basis, stamp, info):
+        """Coast only from a recent observed skeleton, with a live shoulder."""
+        if (len(self.motion.window) < 3 or chain(pts[:1], field) is None or
+                (field == "camera_m" and not .4 <= quality(pts[:1]) <= 1.)):
             return None
-        t = np.clip(age-.08, 0., .07)
-        return self.body + self.velocity*(min(.08, age)+t-t*t/.14)
+        lengths = np.median(self.motion.window, axis=0)
+        prior = self.motion.forecast(stamp, lengths)
+        if prior is None or not np.all((lengths > .09) & (lengths < .56)):
+            return None
+        if basis is not None:
+            prior = prior @ basis.T
+        anchors = chain(pts[:2], field) if visible[1] else None
+        if anchors is not None and (field == "model_m" or quality(pts[:2]) >= .4):
+            upper = anchors[1]-anchors[0]
+            size = np.linalg.norm(upper)
+            if abs(size/lengths[0]-1) < .25 and np.linalg.norm(upper-prior[1]) < .09:
+                # Follow the measured elbow, carrying the predicted forearm.
+                prior += upper*(lengths[0]/size)-prior[1]
+            else:
+                visible[1] = False
+        else:
+            visible[1] = False
+        # A velocity extrapolation is ambiguous when it folds the forearm
+        # back through the upper arm. Stop at the geometric solver's limit.
+        u, v = prior[1], prior[0]-prior[1]
+        if folded(u, v):
+            return None
+        # A large covariance means the last measurements did not constrain
+        # velocity adequately. Do not continue an unobserved swing.
+        sigma = self.motion.uncertainty(stamp)
+        if np.max(sigma) > .105:
+            return None
+        info.update(fit="PREDICTED", prediction_ms=(stamp-self.stamp)//1000,
+                    predicted=["wrist"] if visible[1] else ["elbow", "wrist"],
+                    lengths_m=lengths.tolist(), segment_sigma_m=sigma.tolist())
+        return prior
+
+    def occlusions(self, msg, pts, basis, stamp):
+        """Detect a nearer surface overlapping the projected elbow or wrist."""
+        prior = self.predict(stamp)
+        xyz = chain(pts, "camera_m")
+        if prior is None or xyz is None or not msg.get("intrinsics") or quality(pts[:1]) < .4:
+            return []
+        size = np.array([msg["image_width"], msg["image_height"]])
+        predicted = xyz[0]+(prior @ basis.T if basis is not None else prior)
+        depth_residual = predicted[:, 2]-xyz[[2, 1], 2]
+        if max(depth_residual) < .085:
+            return []
+        blocked = []
+        for j, name in enumerate(("wrist", "elbow")):
+            if depth_residual[j] < .085:
+                continue
+            uv = project(predicted[j], msg["intrinsics"], size)
+            pt = pts[2-j]
+            # Depth alone is ambiguous during fast forward motion. Require
+            # both image overlap and another joint on that foreground layer.
+            if np.linalg.norm((uv-[pt["x"], pt["y"]])*size) > .085*size[1]:
+                continue
+            for other in msg["pose"][11:17]:
+                if other is pt or other.get("camera_m") is None:
+                    continue
+                if (abs(vector(other["camera_m"])[2]-xyz[2-j, 2]) < .055 and
+                        np.linalg.norm((uv-[other["x"], other["y"]])*size) < .085*size[1]):
+                    blocked.append(name)
+                    break
+        return blocked
 
     def lengths(self, msg, side, points, visible, optical, screen, stamp):
         supplied = msg.get("arm_lengths_m", {})
@@ -126,13 +183,33 @@ class ArmFit:
         stamp = msg["sample_mono_us"]
         pose = msg["pose"] if msg["valid"] and len(msg["pose"]) == 33 else []
         info = {"fit": "RAW" if obs.body is not None else "HOLD"}
-        if not pose:
+        # Rejected stereo must not re-enter as a length measurement, as
+        # a projected occluder or as an anchor for the two-sphere solver.
+        if not pose or obs.depth_reason == "DEPTH_FOLD":
             return obs, stamp, info
         i = int(side == "right")
         pts = [pose[k+i] for k in (11, 13, 15)]
         visible = [all(confidence <= p.get(k, 0.) <= 1 for k in ("presence", "visibility")) for p in pts]
-        if not visible[0] or not visible[2]:
+        if not visible[0]:
             return obs, stamp, info
+        if obs.body is None:
+            for j in (1, 2):
+                if pts[j].get(field) is None and pts[j].get("model_m") is None:
+                    visible[j] = False
+        if fallback and field == "camera_m" and all(visible):
+            blocked = self.occlusions(msg, pts, basis, stamp)
+            if blocked:
+                info["occluded"] = blocked
+                if "wrist" in blocked and obs.wrist_source != "hand_depth":
+                    visible[2] = False
+                if "elbow" in blocked:
+                    visible[1] = False
+        if not visible[2]:
+            body = self.partial(pts, visible, field, basis, stamp, info) if fallback else None
+            if body is None:
+                info["fit"] = "HOLD"
+                return obs._replace(body=None), stamp, info
+            return obs._replace(body=body, source="PREDICTED", wrist_source="predicted"), self.stamp, info
         size = np.array([msg["image_width"], msg["image_height"]])
         screen = projection(pts, pose, size[0]/size[1]) if visible[1] else np.zeros(2)
         optical = chain(pts, "camera_m") if field == "camera_m" else None
@@ -146,6 +223,10 @@ class ArmFit:
         # correction and the motion filter's original scale. A short 2-D
         # segment can still have a reliable direction in stereo.
         missing = not visible[1] or obs.body is None
+        if "elbow" in info.get("occluded", []):
+            # Reliable endpoints can still constrain a geometric rebuild.
+            missing = obs.body is None
+            screen[:] = 0.
         if field != "camera_m" or not fallback:
             return obs, stamp, info
         if not missing:
@@ -154,6 +235,8 @@ class ArmFit:
             if optical is not None:
                 sizes = np.linalg.norm(np.diff(optical, axis=0), axis=1)
                 collapsed = np.any((screen < .55) & (sizes < .60*lengths))
+                if "occluded" in info:
+                    collapsed = True
                 if not collapsed and obs.source != "MODEL":
                     return obs, stamp, info
                 if not collapsed and pts[1].get("depth_quality", 1.) >= .18:
@@ -165,7 +248,7 @@ class ArmFit:
         prior = self.predict(stamp)
         if prior is not None and basis is not None:
             prior = prior @ basis.T  # torso-relative history to optical axes for projection
-        if missing and prior is None:
+        if missing and (prior is None or len(self.motion.window) < 3):
             return obs, stamp, info
         model = chain(pts, "model_m") if not missing else None
         model_hint = None
@@ -209,6 +292,7 @@ class ArmFit:
         sample = self.stamp if missing else stamp
         if missing:
             info["prediction_ms"] = (stamp-sample)//1000
+            info["predicted"] = ["elbow"]
         if k:
             info["elbow_uv"] = project(anchors[0]+solved[1], k, size).tolist()
         return obs._replace(body=solved, source="PREDICTED" if missing else obs.source), sample, info

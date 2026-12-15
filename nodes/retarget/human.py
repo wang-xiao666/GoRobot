@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from .fusion import Limb, palm_axes, palm_depth
+from .fusion import Limb, folded, palm_axes, palm_depth
 
 from .kinematics import vector
 
@@ -236,8 +236,10 @@ class Tracker:
                         if span < .12 or not .15 < size < .65:
                             raise ValueError("No reliable scale")
                         shift = np.r_[(uv-wrists[side])*(size/span), 0.]
-                    if np.linalg.norm(shift) < .085 and np.linalg.norm(body[0]+shift-body[1]) > .07:
-                        body[0] += .7*shift
+                    corrected = body[0]+.7*shift
+                    if (np.linalg.norm(shift) < .085 and np.linalg.norm(corrected-body[1]) > .07
+                            and not folded(body[1], corrected-body[1])):
+                        body[0] = corrected
                         wrist_source = "pose+hand"
             except (KeyError, TypeError, ValueError):
                 pass

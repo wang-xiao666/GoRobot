@@ -9,6 +9,10 @@ import zmq
 from .landmarks import overlay
 from .calibration import guide
 
+JOINT_COLORS = {"OBSERVED": (80, 218, 64), "FUSED": (0, 222, 255),
+                "REBUILT": (255, 160, 50), "PREDICTED": (0, 130, 255),
+                "HOLD": (50, 50, 235)}
+
 
 class LiveView:
     title = "GoRobot | Operator"
@@ -103,6 +107,8 @@ class LiveView:
                 arm = track.get("reason", track["status"]) if not track["arm"] else track["source"]
                 if track.get("arm") and track.get("fit") == "REBUILT":
                     arm = "REBUILT"
+                elif track.get("arm") and track.get("fit") == "PREDICTED":
+                    arm = f"PRED {track['prediction_ms']}ms"
                 hand = track["hand_status"]
                 if not track["hand"]:
                     hand += f" {min(track.get('hand_lost_ms', 0), 9999)}ms"
@@ -155,12 +161,19 @@ class LiveView:
                 t = self.tracks.get(side, {})
                 if not t:
                     continue
-                color = {"REBUILT": (0, 222, 255), "PREDICTED": (0, 130, 255)}.get(t.get("fit"), (80, 218, 64))
-                if not t.get("arm"):
-                    color = (50, 50, 235)
-                pt = pose[13+i]
-                uv = t.get("elbow_uv", [pt["x"], pt["y"]])
-                cv2.circle(image, (round(uv[0]*w), round(uv[1]*h)), 10, color, 3, cv2.LINE_AA)
+                for idx, name in ((11, "shoulder"), (13, "elbow"), (15, "wrist")):
+                    joint = t.get("joints", {}).get(name, {})
+                    status = joint.get("status", "HOLD")
+                    pt = pose[idx+i]
+                    uv = joint.get("uv", [pt.get("x"), pt.get("y")])
+                    if None in uv:
+                        continue
+                    xy = round(uv[0]*w), round(uv[1]*h)
+                    color = JOINT_COLORS.get(status, JOINT_COLORS["HOLD"])
+                    cv2.circle(image, xy, 10, color, 3, cv2.LINE_AA)
+                    if status == "PREDICTED":
+                        cv2.putText(image, f"{joint['confidence']:.0%}", (xy[0]+12, xy[1]-8),
+                                    cv2.FONT_HERSHEY_SIMPLEX, .5, color, 2, cv2.LINE_AA)
         if self.width:
             image = cv2.resize(image, (self.width, round(self.width*image.shape[0]/image.shape[1])))
         w = image.shape[1]

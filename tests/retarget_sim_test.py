@@ -1,5 +1,5 @@
 """Exercise skeleton -> mapper -> bus -> MuJoCo -> measured feedback on private ports."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
 import socket
@@ -16,7 +16,8 @@ from nodes.retarget.demo import skeleton
 from nodes.retarget.main import CLOCK, mono
 
 
-def check():
+@contextmanager
+def simulation(bus_path, sim_path, duration=25):
     with ExitStack() as stack:
         tmp = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         with ExitStack() as ports:
@@ -35,8 +36,8 @@ def check():
             stack.callback(proc.terminate)
             return proc
 
-        bus = launch(sys.argv[1], "--config", system, "--lock-file", tmp / "bus.lock")
-        sim = launch(sys.argv[2], "--config", system, "--retarget", "--headless", "--duration", "25")
+        bus = launch(bus_path, "--config", system, "--lock-file", tmp / "bus.lock")
+        sim = launch(sim_path, "--config", system, "--retarget", "--headless", "--duration", str(duration))
         node = launch(sys.executable, "-m", "nodes.retarget.main", "--system", system)
         ctx = stack.enter_context(zmq.Context())
         src = stack.enter_context(ctx.socket(zmq.PUB))
@@ -51,13 +52,18 @@ def check():
 
         def read(ms):
             assert all(p.poll() is None for p in (bus, node, sim))
-            assert time.monotonic() < start+23, list(states)
+            assert time.monotonic() < start+duration-2, list(states)
             if sink.poll(ms):
                 topic, body = sink.recv_multipart()
                 states[topic] = json.loads(body)
 
         while not {b"arm.state", b"hand.state"} <= states.keys():
             read(100)
+        yield src, states, read
+
+
+def check():
+    with simulation(sys.argv[1], sys.argv[2]) as (src, states, read):
         sides = ("left", "right")
         home = {s: np.array(states[b"arm.state"]["arms"][s]["joint_position"]) for s in sides}
         motion, closure = dict.fromkeys(sides, 0.), dict.fromkeys(sides, 0.)

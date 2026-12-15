@@ -6,6 +6,8 @@ import numpy as np
 
 from .kinematics import vector
 
+MAX_FLEX = np.radians(160.)
+
 
 def chain(points, field):
     try:
@@ -19,6 +21,27 @@ def chain(points, field):
 
 def quality(points):
     return min(float(p.get("depth_quality", 1.)) for p in points)
+
+
+def folded(upper, forearm):
+    # Same limit as the two-sphere elbow solver. At a near-complete fold
+    # the bend-plane normal becomes undefined even with two good lengths.
+    return upper @ forearm < np.cos(MAX_FLEX)*np.linalg.norm(upper)*np.linalg.norm(forearm)
+
+
+def reach_conflict(bones, sizes, model):
+    # Normalize reach for different subject scales. An apparently short
+    # reach alone is expected for a real bend. Require a conflicting model
+    # AND disagreement about depth along the shoulder-to-wrist vector.
+    reach = bones[0]+bones[1]
+    length = sizes[0]+sizes[1]
+    ratio = np.linalg.norm(reach)/length
+    if ratio >= .5 or model is None:
+        return False
+    m = model[2]-model[0]
+    scale = np.linalg.norm(np.diff(model, axis=0), axis=1).sum()
+    return (np.linalg.norm(m)/scale - ratio > .28 and
+            abs(m[2]/scale-reach[2]/length) > .35)
 
 
 def projection(points, pose, aspect):
@@ -114,6 +137,21 @@ class Limb:
         self.anchor_us = stamp
         self.pending = None
 
+    def depth_fold(self, bones, sizes, model, stamp, basis):
+        if folded(*bones):
+            return True
+        if not reach_conflict(bones, sizes, model):
+            return False
+        # With a physically possible deep bend, keep stereo if it still
+        # agrees with the last accepted pose and only the model jumped.
+        if self.anchor is not None and stamp-self.anchor_us < 150000:
+            direction = bones/sizes[:, None]
+            if basis is not None:
+                direction = direction @ basis
+            if self.change(direction, self.anchor) < 12:
+                return False
+        return True
+
     def measure(self, points, use_depth, fallback, stamp, basis=None):
         # Directions are translation invariant. Never subtract landmarks from
         # different origins or use one optical point in a pose-model chain.
@@ -123,8 +161,9 @@ class Limb:
         optical = chain(points, "camera_m") if use_depth else None
         reason = "INVALID_DEPTH" if use_depth else "INVALID_MODEL"
         if model is not None:
-            sizes = np.linalg.norm(np.diff(model, axis=0), axis=1)
-            if np.any((sizes < .07) | (sizes > .65)):
+            segments = np.diff(model, axis=0)
+            sizes = np.linalg.norm(segments, axis=1)
+            if np.any((sizes < .07) | (sizes > .65)) or folded(*segments):
                 model = None
                 if not use_depth:
                     reason = "LIMB_LENGTH"
@@ -138,6 +177,8 @@ class Limb:
             elif np.any((sizes < .07) | (sizes > .65)) or (
                     typical is not None and np.max(abs(sizes/typical-1)) > .42):
                 reason = "LIMB_LENGTH"
+            elif self.depth_fold(bones, sizes, model, stamp, basis):
+                reason = "DEPTH_FOLD"
             else:
                 direction = bones / sizes[:, None]
                 source = "DEPTH"
