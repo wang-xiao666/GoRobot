@@ -41,6 +41,33 @@ def align_other_arm(msg):
 
 
 class ReconstructionTests(unittest.TestCase):
+    def test_hand_anchor_after_torso_gap(self):
+        mapper = Mapper(PROFILE)
+        for i in range(1, 24):
+            run(mapper, camera(i, "bent"))
+        fit = mapper.skeleton.arms["left"].fit
+        msg = camera(29, "bent")
+        pose = msg["pose"]
+        hand = skeleton(29, msg["sample_mono_us"], "local")["hands"][0]
+        hand["landmarks"][0].update({k: pose[15][k] for k in ("x", "y", "camera_m", "depth_quality")})
+        msg["hands"] = [hand]
+        # The hand is still observed, but the pose model now puts the
+        # wrist below the elbow and the elbow has no usable depth.
+        pose[13]["camera_m"] = None
+        pose[15]["model_m"] = [.5, .25, 1.5]
+        pose[15]["camera_m"] = [.5, .25, 1.5]
+        pose[15]["y"] += .07
+        self.assertIsNone(fit.predict(msg["sample_mono_us"]))
+        state = run(mapper, msg)
+        self.assertEqual(state["wrist_source"], "hand_anchor")
+        self.assertEqual(state["fit"], "REBUILT")
+        np.testing.assert_allclose(state["body_m"][0], [.3, -.25, 0], atol=.001)
+        # The same pixels on an unrelated depth layer must not take over.
+        hand["landmarks"][0]["camera_m"] = [.5, -.25, 1.]
+        msg["sequence"] += 1
+        msg["sample_mono_us"] += 33333
+        self.assertNotEqual(run(mapper, msg)["wrist_source"], "hand_anchor")
+
     def test_rest_noise_and_moving_response(self):
         # Identical noisy input for the nominal and adaptive One Euro filter.
         # Isolate the arm solver from hand association and the palm target.

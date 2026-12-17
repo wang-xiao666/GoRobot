@@ -57,7 +57,7 @@ def points(frame, normalized, world):
 
 
 class Landmarkers(ExitStack):
-    def __init__(self, variant):
+    def __init__(self, variant, pose_only=False):
         super().__init__()
         self.last_ms = -1
         def options(name):
@@ -66,6 +66,10 @@ class Landmarkers(ExitStack):
             self.pose = stack.enter_context(vision.PoseLandmarker.create_from_options(
                 vision.PoseLandmarkerOptions(base_options=options("pose_landmarker_" + variant),
                                              running_mode=vision.RunningMode.VIDEO)))
+            if pose_only:
+                self.hand = None
+                self.enter_context(stack.pop_all())
+                return
             self.hand = stack.enter_context(vision.HandLandmarker.create_from_options(
                 vision.HandLandmarkerOptions(base_options=options("hand_landmarker"),
                                              running_mode=vision.RunningMode.VIDEO, num_hands=2)))
@@ -81,11 +85,14 @@ class Landmarkers(ExitStack):
         self.last_ms = max(self.last_ms + 1, frame.sample_mono_us // 1000)
         # Both models read the same immutable RGB image. Complete both before
         # advancing to a new ZED frame, with no queue of old video samples.
-        hand_result = self.worker.submit(self.hand.detect_for_video, image, self.last_ms)
+        hand_result = (self.worker.submit(self.hand.detect_for_video, image, self.last_ms)
+                       if self.hand is not None else None)
         body = self.pose.detect_for_video(image, self.last_ms)
-        palms = hand_result.result()
         pose = (points(frame, body.pose_landmarks[0], body.pose_world_landmarks[0])
                 if body.pose_landmarks else [])
+        if hand_result is None:
+            return pose, []
+        palms = hand_result.result()
         hands = []
         for norm, world, labels in zip(palms.hand_landmarks, palms.hand_world_landmarks,
                                        palms.handedness, strict=True):

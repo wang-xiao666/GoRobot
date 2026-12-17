@@ -5,6 +5,7 @@ import numpy as np
 
 from .filters import BodyFilter
 from .human import Observation, SIDES, Tracker
+from .prior import ArmPrior
 from .reconstruction import ArmFit, project
 from .torso import Torso
 
@@ -51,6 +52,8 @@ class ArmTrack:
         if not 0 < self.jump < np.inf or type(self.frames) is not int or self.frames < 1:
             raise ValueError("Invalid arm tracking settings")
         self.body_filter = BodyFilter(profile.get("filters", {}))
+        cfg = profile.get("human_prior")
+        self.prior = ArmPrior(cfg) if cfg is not None else None
         self.reset()
 
     def reset(self):
@@ -60,6 +63,8 @@ class ArmTrack:
 
     def reset_arm(self):
         self.body_filter.reset()
+        if self.prior:
+            self.prior.reset()
         self.last, self.good = None, 0
         self.pending_upper = None
         self.last_source, self.blend_until = None, 0
@@ -126,10 +131,20 @@ class ArmTrack:
             self.coasting = predicted
             filtered, evidence = self.body_filter.update(body, obs.evidence, stamp)
             if self.good >= self.frames:
+                if self.prior:
+                    filtered = self.prior.constrain(filtered, stamp, predicted, info)
+                    if filtered is None:
+                        self.reset_arm()
+                        info.update(status="HOLD", reason="DEGENERATE_ARM")
+                        return ArmPose(obs._replace(body=None), 0, info)
+                    if obs.hand is not None and obs.hand[0] is not None:
+                        palm = self.prior.check_palm(obs.hand[0], filtered, stamp, info)
+                        obs = obs._replace(hand=(palm, obs.hand[1]))
                 if not predicted:
                     limb.accept(body, stamp)
                     if self.fit:
-                        self.fit.accept(body, stamp, confidence)
+                        constrained = "plane_prior" in info or "flex_prior" in info
+                        self.fit.accept(filtered if constrained else body, stamp, confidence)
                 info["status"] = "TRACKING"
                 info["directed_motion"] = self.body_filter.moving
                 return ArmPose(obs._replace(body=filtered, evidence=evidence), sample, info)

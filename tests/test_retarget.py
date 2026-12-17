@@ -24,6 +24,64 @@ def process(m, msg):
 
 
 class RetargetTests(unittest.TestCase):
+    def test_wrist_recovers_from_stop_and_respects_pi_cut(self):
+        for side in Mapper(AVIATOR).sides.values():
+            arm, an, ik = side.arm, side.anatomy, side.shoulder_ik
+            fixed = arm.q[:4].copy()
+            for start, target in [([-178, 60, 60], [42, 0, 35]),
+                                  ([177, 0, 0], [-177, 0, 0])]:
+                arm.q[4:] = np.radians(start)
+                desired = arm.q.copy()
+                desired[4:] = np.radians(target)
+                goal, rotation, elbow, _ = arm.forward(desired, an.wrist)
+                ik.reset()
+                for _ in range(75):
+                    state = {}
+                    ik.solve(arm, goal, rotation, elbow, 1/30, side.weights,
+                             (an.index, fixed[3]), state)
+                    self.assertLessEqual(state["max_step_deg"], 6.00001)
+                    result = arm.forward(arm.q, an.wrist)[1]
+                    error = np.degrees(np.arccos(np.clip((np.trace(rotation @ result.T)-1)/2, -1, 1)))
+                    self.assertAlmostEqual(state["palm_error_deg"], error, delta=.001)
+                    if start[0] > 0:
+                        self.assertGreater(np.degrees(arm.q[4]), 175)
+                np.testing.assert_allclose(arm.q[:4], fixed, atol=1e-6)
+                self.assertLess(error, 6 if start[0] > 0 else .1)
+
+    def test_palm_depth_requires_consistent_observations(self):
+        from nodes.retarget.fusion import PalmDirection
+        direction = PalmDirection()
+        camera = frame(1)
+        camera["intrinsics"] = dict(fx=700., fy=700., cx=640., cy=360.)
+        pts = camera["hands"][0]["landmarks"]
+        for index, x in zip([0, 5, 9, 13, 17], [0., .03, .01, -.01, -.03]):
+            pts[index].update(camera_m=[x, 0., 1. if not index else .93],
+                              x=.5+x, y=.5, depth_quality=.8)
+        # Local model points away, but all four knuckles are nearer than the wrist.
+        original = np.eye(3)[:, [0, 2, 1]] * [1, 1, -1]
+        for i in range(1, 4):
+            corrected, used = direction.update(original, pts, i*33333, camera)
+            self.assertEqual(used, "DEPTH_SIGN" if i == 3 else None)
+        np.testing.assert_allclose(corrected[:, 1], [0, 0, -1], atol=1e-6)
+        self.assertAlmostEqual(np.linalg.det(corrected), 1.)
+        pts[5]["camera_m"][2] = 1.3
+        self.assertFalse(direction.update(original, pts, 230000, camera)[1])
+        # A hand pointing along the camera ray still has an observable
+        # left/right order, independent of whether its depth was accepted.
+        inverted = corrected * [-1, 1, -1]
+        actual, used = direction.update(inverted, pts, 260000, camera)
+        self.assertEqual(used, "IMAGE_ORDER")
+        np.testing.assert_allclose(actual, corrected, atol=1e-6)
+
+    def test_multiview_wrist_excludes_single_hand_shift(self):
+        from nodes.retarget.human import observations
+        msg = frame(1)
+        msg["multiview"] = {"sources": {"15": "MULTI"}}
+        msg["hands"][0]["landmarks"][0].update(camera_m=[.35, .04, 1.05], depth_quality=.9)
+        obs = observations(msg, "camera_m", .55)[0]["left"]
+        self.assertEqual(obs.wrist_source, "multiview")
+        self.assertAlmostEqual(obs.body[0, 0], .1)
+
     def test_shoulder_sweep_and_wrist_independence(self):
         x, y, z = np.eye(3)
         for name, side in Mapper(AVIATOR).sides.items():
@@ -134,6 +192,7 @@ class RetargetTests(unittest.TestCase):
                 for state in out["tracking"].values():
                     self.assertTrue(state["hand"])
                     self.assertFalse(state["arm"])
+                    self.assertFalse(state["palm"])
                     self.assertEqual(state["arm_sample_us"], 0)
                     self.assertEqual(state["hand_sample_us"], msg["sample_mono_us"])
         for i in range(20, 30):

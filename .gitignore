@@ -7,3 +7,6 @@ __pycache__/
 *.svo
 *.svo2
 MUJOCO_LOG.TXT
+
+# Local dual-camera rig pose, valid only for the physical mounting
+/calibration/dual_zed.yaml

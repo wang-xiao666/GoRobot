@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from .fusion import Limb, folded, palm_axes, palm_depth
+from .fusion import Limb, PalmDirection, folded, palm_axes, palm_depth
 
 from .kinematics import vector
 
@@ -87,6 +87,8 @@ class Observation(NamedTuple):
     hand_status: str
     depth_reason: str | None
     palm_depth: bool
+    hand_root: dict | None = None
+    palm_correction: str | None = None
 
 
 class Tracker:
@@ -94,8 +96,9 @@ class Tracker:
         self.history = {}
         self.fingers = {}
         self.limbs = {s: Limb() for s in SIDES}
+        self.directions = {s: PalmDirection() for s in SIDES}
 
-    def associate(self, hands, wrists, pixel, stamp, use_depth):
+    def associate(self, hands, wrists, pixel, stamp, use_depth, camera):
         """Only anchor a new identity to a pose wrist. Match a previously
         anchored hand by predicted motion during gaps in body recognition."""
         self.palms = {}
@@ -156,6 +159,10 @@ class Tracker:
                 reasons[side] = "AMBIGUOUS"
                 continue
             uv, label, width, frame, features, pts, mode, fused, sizes = candidates[0]
+            corrected = None
+            if use_depth:
+                frame, corrected = self.directions[side].update(frame, pts, stamp, camera)
+                fused = fused or corrected == "DEPTH_SIGN"
             root = pts[0]
             if use_depth and mode == "WRIST" and frame is not None:
                 # Keep the two hand centres in the same optical frame. Hand
@@ -181,7 +188,7 @@ class Tracker:
                 velocity = .6*past[2] + .4*np.clip(v, -1.5, 1.5)
                 label = label or past[3]
             self.history[side] = stamp, uv, velocity, label, width
-            associated[side] = (frame, features), root, uv, fused
+            associated[side] = (frame, features), root, uv, fused, corrected
             reasons[side] = mode
         return associated, reasons
 
@@ -202,10 +209,13 @@ class Tracker:
                     wrists[side] = pixel(pose[15+i])
             except (KeyError, TypeError, ValueError):
                 pass
-        associated, hand_status = self.associate(hands, wrists, pixel, stamp, use_depth)
+        associated, hand_status = self.associate(hands, wrists, pixel, stamp, use_depth, msg)
         result, reasons = {}, {}
         for i, side in enumerate(SIDES):
-            hand, root, uv, fused = associated.get(side, (None, None, None, False))
+            hand, root, uv, fused, palm_correction = associated.get(side, (None, None, None, False, None))
+            meta = msg.get("multiview")
+            sources = meta.get("sources") if isinstance(meta, dict) else None
+            multi = use_depth and isinstance(sources, dict) and sources.get(str(15+i)) == "MULTI"
             body, source, reason = None, "HOLD", "NO_POSE"
             wrist_source, evidence = "pose", 0.
             try:
@@ -225,7 +235,11 @@ class Tracker:
                             wrist_source = "pose"
                             evidence = extension_evidence([np.zeros(3), body[1], body[0]],
                                                           [pixel(pt) for pt in points])
-                if body is not None and root and side in wrists and wrist_source != "hand_depth":
+                if multi and body is not None and source != "MODEL":
+                    # A corroborated wrist should not be displaced by a
+                    # single depth patch on the palm or sleeve.
+                    wrist_source = "multiview"
+                if body is not None and root and side in wrists and wrist_source == "pose":
                     if source != "MODEL":
                         if root.get("depth_quality", 1) < .35:
                             raise ValueError("No reliable hand depth")
@@ -246,7 +260,8 @@ class Tracker:
             if body is None:
                 reasons[side] = reason
             result[side] = Observation(body, hand, wrist_source, evidence, source,
-                                       hand_status[side], reason, fused)
+                                       hand_status[side], reason, fused,
+                                       root if use_depth and not multi else None, palm_correction)
         return result, reasons
 
 

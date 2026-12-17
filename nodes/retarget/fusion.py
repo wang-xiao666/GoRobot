@@ -84,6 +84,86 @@ def palm_depth(frame, landmarks):
     return cv2.Rodrigues(.35*quality(points)*shift)[0] @ frame, True
 
 
+class PalmDirection:
+    """Check the sign of foreshortened hands without trusting a noisy palm normal."""
+    def __init__(self):
+        self.stamp = self.count = 0
+        self.direction = None
+
+    @staticmethod
+    def measure(points):
+        root = points[0]
+        knuckles = [points[i] for i in (5, 9, 13, 17)
+                    if points[i].get("depth_quality", 0.) >= .4]
+        if root.get("depth_quality", 0.) < .35 or len(knuckles) < 3:
+            return None
+        xyz = chain([root, *knuckles], "camera_m")
+        if xyz is None:
+            return None
+        vectors = xyz[1:]-xyz[0]
+        mean = vectors.mean(axis=0)
+        length = np.linalg.norm(mean)
+        # All knuckles must support the depth order, even when the outer
+        # two project together and the transverse axis is ill-conditioned.
+        if (not .045 < length < .13 or abs(mean[2]) < .03
+                or min(vectors[:, 2]*np.sign(mean[2])) < .015
+                or max(np.linalg.norm(vectors-mean, axis=1)) > .055):
+            return None
+        return mean/length
+
+    @staticmethod
+    def transverse(points, forward, camera, minimum):
+        # The index-to-little axis lies in the plane of the two image
+        # rays and is perpendicular to the palm's forward direction.
+        k = camera.get("intrinsics")
+        if not isinstance(k, dict):
+            return None
+        if not all(isinstance(k.get(n), (int, float)) and np.isfinite(k[n])
+                   for n in ("fx", "fy", "cx", "cy")) or min(k["fx"], k["fy"]) <= 0:
+            return None
+
+        def ray(p):
+            return np.array([(p["x"]*camera["image_width"]-k["cx"])/k["fx"],
+                             (p["y"]*camera["image_height"]-k["cy"])/k["fy"], 1.])
+
+        try:
+            index, little = ray(points[5]), ray(points[17])
+        except (KeyError, TypeError, ValueError):
+            return None
+        span, center = index-little, (index+little)/2
+        if (not np.isfinite(span).all() or np.linalg.norm(span) < .035
+                or abs(center @ forward) < minimum*np.linalg.norm(center)):
+            return None
+        axis = span-center*((span @ forward)/(center @ forward))
+        return axis/np.linalg.norm(axis)
+
+    def update(self, frame, points, stamp, camera):
+        direction = self.measure(points)
+        if stamp-self.stamp > 100000:
+            self.count = 0
+        if direction is not None:
+            if self.count and direction @ self.direction > .87:
+                direction = .6*self.direction + .4*direction
+                direction /= np.linalg.norm(direction)
+            else:
+                self.count = 0
+            self.direction, self.stamp = direction, stamp
+            self.count += 1
+        if frame is None:
+            return frame, None
+        y = frame[:, 1]
+        reversed_depth = (self.count >= 3 and y[2]*self.direction[2] < 0
+                          and y @ self.direction < .5)
+        if reversed_depth:
+            y = self.direction
+        # For an end-on view, image ordering alone can expose an inverted
+        # index/little axis even when depth misses the side of the hand.
+        x = self.transverse(points, y, camera, .25 if reversed_depth else .65)
+        if x is not None and (reversed_depth or x @ frame[:, 0] < .15):
+            return np.column_stack((x, y, np.cross(x, y))), "DEPTH_SIGN" if reversed_depth else "IMAGE_ORDER"
+        return frame, None
+
+
 class Limb:
     def __init__(self):
         self.lengths = deque(maxlen=35)

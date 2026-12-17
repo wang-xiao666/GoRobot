@@ -124,7 +124,7 @@ class LiveView:
         header = dict(view="operator", us=time.monotonic_ns()//1000,
                       w=out.shape[1], h=out.shape[0],
                       camera={k: message.get(k) for k in ("sequence", "sample_mono_us", "source",
-                              "status", "pose_model", "session_id", "arm_lengths_m")})
+                              "status", "pose_model", "session_id", "arm_lengths_m", "sensor_us", "multiview")})
         target = self.state.get(b"retarget.joints", {})
         header["camera"].update(arm_points=message.get("pose", [])[11:17],
                                 hip_points=message.get("pose", [])[23:25],
@@ -187,7 +187,13 @@ class LiveView:
                         .56 * scale, color, 1, cv2.LINE_AA)
 
         row = round(bar*.67)
-        label(self.source, .018, row)
+        multi = (message or {}).get("multiview")
+        if multi:
+            skew = f"{multi['skew_ms']:+.1f}ms" if "skew_ms" in multi else "no B"
+            label(f"Dual {multi['status']}   {len(multi['sources'])} pts   {skew}", .018, row,
+                  (90, 230, 170) if multi["sources"] else (40, 170, 255))
+        else:
+            label(self.source, .018, row)
         label(f"{self.fps:.1f} fps", .42, row)
         if calibration is None:
             label(f"Body {len(pose)}", .56, row, (40, 205, 255))

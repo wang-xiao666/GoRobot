@@ -1,0 +1,12 @@
+# Fixed roles. Change these if you move or replace either camera.
+front_serial: 37876946
+side_serial: 35975651
+resolution: HD720
+fps: 30
+depth_mode: NEURAL
+depth_confidence: 90
+frame_guard: true
+max_skew_ms: 18
+# Measured outer width of all five squares on the current print.
+board_mm: 100
+extrinsics: ../calibration/dual_zed.yaml

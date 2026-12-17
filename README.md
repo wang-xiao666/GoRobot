@@ -40,6 +40,17 @@ GOROBOT_COCKPIT_CAMERA=1 ./scripts/sim.sh
 
 样例位于本机 build 缓存。重新获取可使用 [Google 人体样图](https://storage.googleapis.com/mediapipe-assets/pose.jpg)、[双手样图](https://storage.googleapis.com/mediapipe-assets/woman_hands.jpg)和 [Stereolabs SVO](https://support.stereolabs.com/articles/9966071424)。程序默认不录制画面。
 
+## 双 ZED 2i
+
+双机默认使用 [ChArUco 原图](<docs/calib.io_charuco_200x150_5x5_15_11_DICT_4X4(1).pdf>)，当前 A4 打印件五格实测总宽为 100 mm，已写入 [配置](config/dual_zed.yaml) 的 `board_mm`。换纸时按实测值更新，也可用 `--board-mm` 指定。HD720 远距离可用同图案的 [A3 放大版](docs/charuco-A3-270mm.pdf)。第一次使用时按[双机接线、标定和复核指南](docs/dual-zed.md)操作。
+
+```bash
+./scripts/dual_zed.sh check
+./scripts/dual_zed.sh calibrate --auto
+./scripts/dual_zed.sh verify --auto
+./scripts/teleop.sh --dual
+```
+
 ## 骨骼遥操作
 
 建议直接运行 `./scripts/teleop.sh`。AVIATOR 默认启用[独立人体骨架与运动记忆](docs/teleop-optimization.md#独立人体骨架与运动记忆)。双臂按躯干相对姿态绝对映射。肘腕短时遮挡时最多预测 150 ms，橙色圆环表示预测，红色表示保持。

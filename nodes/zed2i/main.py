@@ -32,7 +32,12 @@ def run(args):
     clock = socket.gethostname()[:80] + "-" + Path("/proc/sys/kernel/random/boot_id").read_text(encoding="utf-8").strip()
     source = "image" if args.image else "svo" if args.svo else "zed2i"
     with ExitStack() as stack:
-        if args.image:
+        dual = getattr(args, "dual", False) is True
+        if dual:
+            from nodes.multiview.fusion import dual_frames
+            models = stack.enter_context(Landmarkers(variant))
+            samples = stack.enter_context(dual_frames(args.dual_config, models, variant))
+        elif args.image:
             frames = image_frames(args.image, cfg["camera"]["fps"])
         elif args.svo:
             frames = stack.enter_context(open_zed(cfg["camera"], args.svo))
@@ -48,7 +53,9 @@ def run(args):
                 frames = stack.enter_context(open_uvc(devices[0], cfg["camera"]["fps"]))
             else:
                 frames = stack.enter_context(open_zed(cfg["camera"]))
-        models = stack.enter_context(Landmarkers(variant))
+        if not dual:
+            models = stack.enter_context(Landmarkers(variant))
+            samples = ((f, *models.detect(f), None) for f in frames)
         publisher = None
         if not args.no_publish:
             system = yaml.safe_load((args.config.parent / cfg["system"]).read_text(encoding="utf-8"))
@@ -69,8 +76,7 @@ def run(args):
         lengths = None
         print(f"READY zed2i source={source} pose={variant} "
               f"camera.skeleton={endpoint if publisher is not None else 'off'}", file=sys.stderr)
-        for seq, frame in enumerate(frames, start=1):
-            pose, hands = models.detect(frame)
+        for seq, (frame, pose, hands, dual_info) in enumerate(samples, start=1):
             height, width = frame.bgr.shape[:2]
             if calibration is not None:
                 calibration.update(pose, width/height, frame.sample_mono_us)
@@ -82,6 +88,8 @@ def run(args):
                            image_width=width, image_height=height, intrinsics=frame.intrinsics,
                            status="TRACKING" if valid else "SEARCHING", valid=valid,
                            pose_model=variant, pose=pose, hands=hands)
+            if dual_info is not None:
+                message["multiview"] = dual_info
             if calibration is not None:
                 message.update(valid=False, status="CALIBRATING", pose=[], hands=[])
             elif lengths:
@@ -113,6 +121,8 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--config", type=Path, default=ROOT / "config/zed2i.yaml")
     src = cli.add_mutually_exclusive_group()
+    src.add_argument("--dual", action="store_true", help="Fuse calibrated front and side ZED 2i")
+    cli.add_argument("--dual-config", type=Path, default=ROOT / "config/dual_zed.yaml")
     src.add_argument("--image", type=Path, help="Repeat a still image without SDK or depth")
     src.add_argument("--svo", type=Path, help="Read a ZED SVO/SVO2 with depth through the SDK")
     src.add_argument("--backend", choices=["auto", "sdk", "uvc"], default="auto",

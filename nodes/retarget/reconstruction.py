@@ -67,6 +67,56 @@ class ArmFit:
     def predict(self, stamp):
         return self.motion.forecast(stamp)
 
+    def hand_anchor(self, obs, pts, lengths, basis, stamp, info):
+        """Validate a separately tracked hand against the recent 3-D arm."""
+        root = obs.hand_root
+        if root is None or obs.wrist_source == "hand_depth":
+            return None
+        quality_hand = root.get("depth_quality", 0.)
+        if not .30 <= quality_hand <= 1. or quality(pts[:1]) < .45:
+            return None
+        anchors = chain([pts[0], root], "camera_m")
+        prior = self.predict(stamp)
+        # A short torso realignment can outlast prediction. A previous
+        # pose may then validate a fresh hand measurement, never coast.
+        if prior is None or len(self.motion.window) < 3:
+            if stamp-self.stamp > 350000 or quality_hand < .55:
+                return None
+            prior = self.body
+        if anchors is None or prior is None:
+            return None
+        if basis is not None:
+            prior = prior @ basis.T
+        wrist = anchors[1]-anchors[0]
+        if np.linalg.norm(wrist-prior[0]) > .08:
+            return None
+        if obs.body is not None:
+            # Keep normal fusion for small differences and genuine motion.
+            if (np.linalg.norm(wrist-obs.body[0]) < .07 or
+                    np.linalg.norm(obs.body[0]-prior[0]) < np.linalg.norm(wrist-prior[0])+.04):
+                return None
+        pair = chain(pts[:2], "camera_m")
+        if pair is not None and quality(pts[:2]) >= .35:
+            upper = pair[1]-pair[0]
+            lower = wrist-upper
+            sizes = np.linalg.norm([upper, lower], axis=1)
+            if (np.max(abs(sizes/lengths-1)) <= .25 and not folded(upper, lower)
+                    and np.linalg.norm(upper-prior[1]) <= .09):
+                return obs._replace(body=np.array([wrist, upper]), source="FUSED",
+                                    wrist_source="hand_anchor", evidence=0.)
+        # With unreliable elbow depth, require a live model elbow and a
+        # better hand measurement before reconstructing on the length spheres.
+        model = chain(pts[:2], "model_m")
+        if (model is None or obs.body is None or quality_hand < .55
+                or (obs.source != "MODEL" and np.linalg.norm(obs.body[0]-wrist) < .12)
+                or not .25 < np.linalg.norm(wrist)/sum(lengths) < .92):
+            return None
+        solved = fit_elbow(lengths, wrist, prior[1], model[1]-model[0], None, 0., None)
+        if solved is None or np.linalg.norm(solved[1]-prior[1]) > .09:
+            return None
+        info["fit"] = "REBUILT"
+        return obs._replace(body=solved, source="FUSED", wrist_source="hand_anchor", evidence=0.)
+
     def partial(self, pts, visible, field, basis, stamp, info):
         """Coast only from a recent observed skeleton, with a live shoulder."""
         if (len(self.motion.window) < 3 or chain(pts[:1], field) is None or
@@ -218,6 +268,10 @@ class ArmFit:
         if lengths is None:
             return obs, stamp, info
         info["lengths_m"] = lengths.tolist()
+        if field == "camera_m" and fallback and all(visible):
+            anchored = self.hand_anchor(obs, pts, lengths, basis, stamp, info)
+            if anchored is not None:
+                return anchored, stamp, info
 
         # Keep reliable observations exactly as fused, including palm-root
         # correction and the motion filter's original scale. A short 2-D

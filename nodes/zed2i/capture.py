@@ -17,12 +17,14 @@ class Frame:
     intrinsics: dict | None = None
     sensor_ns: int | None = None
     confidence: np.ndarray | None = None
+    guard_skipped: int = 0
 
 
 class StereoFrameGuard:
     """Reject abrupt image displacement accompanied by stereo depth collapse."""
 
-    def __init__(self):
+    def __init__(self, serial=None):
+        self.serial = serial
         self.gray = None
         self.coverage = 0.
         self.last_us = 0
@@ -41,7 +43,7 @@ class StereoFrameGuard:
             if changed > .35 and delta.mean() > 30:
                 self.skipped += 1
                 if self.skipped <= 3 or self.skipped % 30 == 0:
-                    print(f"ZED skipped suspect stereo frame #{self.skipped} "
+                    print(f"ZED skipped suspect stereo frame #{self.skipped} SN={self.serial} "
                           f"(changed={changed:.0%}, depth={self.coverage:.0%}->{coverage:.0%})",
                           file=sys.stderr)
                 return False
@@ -72,10 +74,13 @@ def open_zed(config, svo=None):
         status = camera.open(init)
         if status != sl.ERROR_CODE.SUCCESS:
             raise RuntimeError(f"ZED open failed: {status}")
-        info = camera.get_camera_information().camera_configuration
+        device = camera.get_camera_information()
+        if not svo and config.get("serial") and device.serial_number != int(config["serial"]):
+            raise RuntimeError(f"ZED serial mismatch: {device.serial_number}")
+        info = device.camera_configuration
         k = info.calibration_parameters.left_cam
         intrinsics = {field: float(getattr(k, field)) for field in ("fx", "fy", "cx", "cy")}
-        guard = StereoFrameGuard() if not svo and config.get("frame_guard", True) else None
+        guard = StereoFrameGuard(device.serial_number) if not svo and config.get("frame_guard", True) else None
         yield zed_frames(sl, camera, intrinsics, config.get("depth_confidence", 90), guard)
     finally:
         camera.close()
@@ -114,8 +119,11 @@ def zed_frames(sl, camera, intrinsics, threshold=90, guard=None):
             raise RuntimeError("ZED depth and left image sizes differ")
         # The consumer finishes processing before the next grab overwrites sl.Mat.
         frame = Frame(bgr, received, z, intrinsics, sensor_ns, quality)
-        if guard is None or guard.accept(frame):
-            yield frame
+        if guard is not None:
+            if not guard.accept(frame):
+                continue
+            frame.guard_skipped = guard.skipped
+        yield frame
 
 
 def image_frames(path, fps):

@@ -73,7 +73,10 @@ class Side:
                                                          atol=1e-5) or np.linalg.det(self.rotation) < 0):
             raise ValueError("camera_to_base must be a proper rotation")
         self.scale, self.radius = vector([a.get("scale", 1), a.get("radius_m", .4)], 2)
-        self.anatomy = Anatomy(self.arm, a["anatomy"]) if "anatomy" in a else None
+        prior = profile.get("human_prior")
+        self.require_forearm = prior is not None
+        flex = float(prior.get("max_flex_deg", 150)) if prior is not None else None
+        self.anatomy = Anatomy(self.arm, a["anatomy"], flex) if "anatomy" in a else None
         self.shoulder_ik = (ShoulderIK(self.arm, self.anatomy, profile["shoulder_ik"])
                             if self.anatomy and "shoulder_ik" in profile else None)
         self.origin = vector(a.get("origin_m", [0, 0, 0]))
@@ -116,13 +119,17 @@ class Side:
             self.hand_frames = 0
         state = dict(pose.state, arm=False, hand=False, palm=False, source=obs.source,
                      hand_status=obs.hand_status, wrist_source=obs.wrist_source, palm_depth=obs.palm_depth)
+        if obs.palm_correction:
+            state["palm_correction"] = obs.palm_correction
         if obs.depth_reason and obs.body is not None:
             state["depth_rejection"] = obs.depth_reason
         # The finger path does not depend on a calibrated, visible arm.
         step = min(interval, .08)
         if obs.hand is not None:
             frame, features = obs.hand
-            if frame is not None:
+            # During arm loss there is no forearm to validate a new palm
+            # rotation. Keep finger drives independent of this guard.
+            if frame is not None and (obs.body is not None or not self.require_forearm):
                 state["palm_motion"] = self.palm_trend.update(frame, stamp)
                 self.orientation.update(self.rotation @ frame @ self.palm.T, stamp,
                                         1.5 if state["palm_motion"] else 1.)
@@ -185,7 +192,8 @@ class Side:
             error = self.arm.solve(goal, orientation, e_goal, dt, self.weights, point, hinge)
         state["wrist_error_m"] = error
         if hinge is not None:
-            state["command_flex_deg"] = float(np.degrees(abs(self.arm.q[hinge[0]] - self.anatomy.straight)))
+            state["command_flex_deg"] = float(np.degrees(
+                self.anatomy.sign * (self.arm.q[hinge[0]] - self.anatomy.straight)))
         return state
 
 

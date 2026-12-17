@@ -16,7 +16,7 @@ def palm_basis(cfg):
 
 
 class Anatomy:
-    def __init__(self, arm, cfg):
+    def __init__(self, arm, cfg, max_flex_deg=None):
         self.wrist = cfg["wrist"]
         self.index = arm.names.index(cfg["flexion_joint"])
         self.sign = cfg["bend_sign"]
@@ -42,6 +42,15 @@ class Anatomy:
         self.straight = -np.arctan2(axis @ np.cross(upper, lower), upper @ lower)
         if not arm.low[self.index] <= self.straight <= arm.high[self.index]:
             raise ValueError("Straight hinge pose outside limits")
+        # Restrict both IK paths and bimanual adjustments to the flexion
+        # side of geometric extension. URDF joint zero can differ from it.
+        if max_flex_deg is not None:
+            i = self.index
+            end = self.straight + self.sign*np.radians(max_flex_deg)
+            arm.low[i] = max(arm.low[i], min(self.straight, end))
+            arm.high[i] = min(arm.high[i], max(self.straight, end))
+            if arm.low[i] >= arm.high[i] or not arm.low[i] <= arm.q[i] <= arm.high[i]:
+                raise ValueError("Elbow home or bend direction outside anatomical limits")
 
     def targets(self, wrist, elbow, arm, state, evidence):
         u, v = unit(elbow), unit(wrist-elbow)
@@ -109,19 +118,70 @@ class ShoulderIK:
         self.window, degrees = vector(cfg.get("shoulder_budget", [.5, 75]), 2)
         if not .1 <= self.window <= 1. or not 0 < degrees <= 180:
             raise ValueError("Invalid shoulder motion budget")
-        self.budget = np.radians(degrees)
+        wrist_degrees = float(cfg.get("wrist_budget_deg", np.inf))
+        if not wrist_degrees > 0:
+            raise ValueError("Invalid wrist travel budget")
+        self.budget = np.full_like(arm.q, np.inf)
+        self.budget[self.upper] = np.radians(degrees)
+        self.budget[self.distal] = np.radians(wrist_degrees)
         self.reset()
-        axes = arm.forward(np.zeros_like(arm.q), anatomy.wrist)[3][3:6, :4].T
+        _, tool, _, zero_jac = arm.forward(np.zeros_like(arm.q), anatomy.wrist)
+        axes = zero_jac[3:6, :4].T
         z, y = axes[:2]
         self.basis = None
         if np.allclose(axes[:2], axes[2:], atol=1e-5) and abs(z@y) < 1e-5:
             self.basis = np.cross(y, z), y, z
+        # A bounded orthogonal wrist has an unambiguous middle angle.
+        # Infer its axes and the fixed tool offset from the URDF at zero.
+        self.wrist_basis = None
+        if len(self.distal) == 3:
+            frame = zero_jac[3:6, self.distal[::-1]]
+            middle = self.distal[1]
+            if (np.allclose(frame.T @ frame, np.eye(3), atol=1e-5)
+                    and np.linalg.det(frame) > 0
+                    and -np.pi/2 < arm.low[middle] < arm.high[middle] < np.pi/2):
+                self.wrist_basis = tool.T @ frame
 
     def reset(self):
         self.travel = []
         self.elapsed = 0.
         self.preferred = None
         self.votes = 0
+        self.wrist_pending = None
+
+    def wrist_target(self, arm, axes, orientation, dt):
+        """Recover absolute angles when a local rotation step runs into a stop."""
+        if self.wrist_basis is None:
+            return None
+        j = self.distal
+        q = arm.q[j]
+        z = axes[:, 0]
+        y = cv2.Rodrigues(-z*q[0])[0] @ axes[:, 1]
+        local = np.array([np.cross(y, z), y, z]) @ orientation @ self.wrist_basis
+        target = np.array([np.arctan2(local[1, 0], local[0, 0]),
+                           np.arctan2(-local[2, 0], np.hypot(local[0, 0], local[1, 0])),
+                           np.arctan2(local[2, 1], local[2, 2])])
+        bounded = np.clip(target, arm.low[j], arm.high[j])
+        # Near gimbal lock, or for unreachable orientations, let the local
+        # least-squares solver distribute the residual among free joints.
+        if abs(target[1]) > np.radians(80) or max(abs(target-bounded)) > np.radians(15):
+            self.wrist_pending = None
+            return None
+        distance = max(abs(bounded-q))
+        if distance > np.pi:
+            # Crossing the +/-pi cut by a few degrees must never cause a
+            # full revolution. Require sustained evidence for a long return.
+            if distance > np.radians(255):
+                self.wrist_pending = None
+                return None
+            if self.wrist_pending is None or max(abs(self.wrist_pending[0]-bounded)) > .45:
+                self.wrist_pending = bounded, 0.
+            self.wrist_pending = bounded, self.wrist_pending[1]+dt
+            if self.wrist_pending[1] < .25:
+                return None
+        else:
+            self.wrist_pending = None
+        return bounded
 
     def branch(self, arm, jac, swing, desired, twist, trust):
         """Two equivalent decompositions of an orthogonal, symmetric shoulder."""
@@ -198,6 +258,7 @@ class ShoulderIK:
     def solve(self, arm, goal, orientation, elbow, dt, weights, hinge, state):
         an = self.anatomy
         i, target = hinge
+        target = np.clip(target, arm.low[i], arm.high[i])
         recovering = "arm_recovered_ms" in state or "reacquired_ms" in state
         limit = min(self.recovery_step, self.step) if recovering else self.step
         step = np.minimum(arm.speed*dt, limit)
@@ -240,19 +301,33 @@ class ShoulderIK:
         while self.travel and self.travel[0][0] <= self.elapsed-self.window+1e-9:
             self.travel.pop(0)
         remaining = np.maximum(0., self.budget-sum(x[1] for x in self.travel))
-        state["shoulder_limited"] = bool(np.any(abs(dq[:3]) > remaining))
-        dq[:3] = np.clip(dq[:3], -remaining, remaining)
-        self.travel.append((self.elapsed, abs(dq[:3])))
+        state["shoulder_limited"] = bool(np.any(abs(dq[:3]) > remaining[:3]))
+        dq[:3] = np.clip(dq[:3], -remaining[:3], remaining[:3])
         state["shoulder_branch"] = self.preferred
         p, r, e, jac = arm.forward(arm.q+dq, an.wrist)
         # Wrist orientation has no authority over shoulder or elbow axes.
         j = self.distal
         if orientation is not None and weights[3] and len(j):
             error = cv2.Rodrigues(orientation @ r.T)[0].ravel()
-            dq[j], _ = self.angular_step(jac[3:6, j], error, arm.velocity[j], dt,
-                                         arm.continuity/weights[3], low[j], high[j])
+            axes = jac[3:6, j]
+            absolute = self.wrist_target(arm, axes, orientation, dt)
+            if absolute is not None and np.linalg.norm(error) > np.radians(30):
+                dq[j] = np.clip(absolute-arm.q[j], low[j], high[j])
+                state["wrist_ik"] = "ABSOLUTE"
+            else:
+                dq[j], _ = self.angular_step(axes, error, arm.velocity[j], dt,
+                                             arm.continuity/weights[3], low[j], high[j])
+                state["wrist_ik"] = "LOCAL"
             if smooth and not state.get("palm_motion") and not state.get("directed_motion"):
                 self.damp_model(dq[i+1:], step[i+1:], dt, self.quiet_hz[1])
+            state["wrist_limited"] = bool(np.any(abs(dq[j]) > remaining[j]))
+            dq[j] = np.clip(dq[j], -remaining[j], remaining[j])
+            for axis, delta in zip(axes.T[::-1], dq[j][::-1]):
+                r = cv2.Rodrigues(axis*delta)[0] @ r
+            state["palm_error_deg"] = float(np.degrees(np.linalg.norm(cv2.Rodrigues(orientation @ r.T)[0])))
+        else:
+            self.wrist_pending = None
+        self.travel.append((self.elapsed, abs(dq)))
         arm.velocity = dq/dt
         arm.q = np.clip(arm.q+dq, arm.low, arm.high)
         state.update(shoulder_sigma=sigma, shoulder_error_deg=float(np.degrees(

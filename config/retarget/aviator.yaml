@@ -18,6 +18,12 @@ confidence: 0.55
 model_fallback: true
 reconstruction: true  # human bone lengths, geometric reconstruction and motion memory
 prediction_ms: 150   # 0 disables prediction, maximum 180 ms
+human_prior:
+  max_flex_deg: 150       # measured from a straight elbow
+  plane_lock_deg: 12      # carry the last reliable plane through extension
+  plane_speed_deg_s: 240  # elbow swivel around the shoulder-to-wrist ray
+  wrist_cone_deg: 95      # forearm to wrist-to-knuckles direction
+  palm_jump_deg: 105       # require confirmation of sudden relative rotations
 bimanual:
   palm_links: {left: left_plam_force_sensor, right: right_plam_force_sensor}
   near_m: 0.18
@@ -41,6 +47,7 @@ shoulder_ik:
   model_quiet_deg: 3.5  # taper damping to zero at this correction
   model_quiet_hz: [0.18, 0.10]  # shoulder/elbow, wrist at rest
   shoulder_budget: [0.5, 60]  # seconds, maximum cumulative degrees per shoulder axis
+  wrist_budget_deg: 78  # cumulative per wrist axis over the same window
 trajectory:
   # [maximum acceleration, maximum jerk], velocity also respects shoulder_ik
   arm: [150, 8500]
