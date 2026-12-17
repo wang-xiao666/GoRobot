@@ -325,6 +325,42 @@ class MultiViewTests(unittest.TestCase):
         np.testing.assert_allclose(pose[16]["camera_m"], [-.2, .12, 1.04])
         self.assertEqual(a[15]["visibility"], .05)
 
+    def test_palm_triangulation_depth_and_identity_guards(self):
+        from nodes.multiview.palms import PALM, fuse_palms
+        xyz = np.array([[.12, .1, 1.3], [.15, .025, 1.3], [.13, .018, 1.3],
+                        [.11, .022, 1.3], [.09, .032, 1.3]])
+        views = []
+        for i, pixels in enumerate(self.project(xyz)):
+            points = []
+            for uv, p in zip(pixels, xyz):
+                x, y = uv/self.size
+                z = p if i == 0 else self.rig.R.T @ (p-self.rig.t)
+                points.append(dict(x=x, y=y, camera_m=z.tolist(), depth_quality=.9, model_m=[1, 2, 3]))
+            views.append(points)
+        front, side = views
+        hand = dict(landmarks=[{} for _ in range(21)], mp_label="Right")
+        front[0].update(camera_m=None, depth_quality=0.)
+        for i, p in zip(PALM, front):
+            hand["landmarks"][i] = p
+
+        def fuse(hands, sides):
+            return fuse_palms(self.rig, self.ka, self.kb, self.size, hands, sides)
+
+        result, indices = fuse([hand], [side])
+        self.assertEqual(indices, [0])
+        for k, x in zip(PALM, xyz):
+            point = result[0]["landmarks"][k]
+            np.testing.assert_allclose(point["camera_m"], x, atol=1e-6)
+            self.assertEqual(point["model_m"], [1, 2, 3])
+        self.assertIsNone(front[0]["camera_m"])
+        self.assertEqual(fuse([hand], [side, side])[1], [])
+        self.assertEqual(fuse([hand, hand], [side])[1], [])
+        self.assertEqual(fuse([hand], [side[::-1]])[1], [])
+        side[0]["camera_m"] = [0., 0., 3.]
+        unchanged, indices = fuse([hand], [side])
+        self.assertIs(unchanged[0], hand)
+        self.assertFalse(indices)
+
     def test_dual_stream_keeps_hands_and_uses_real_times(self):
         a, b = self.poses()
         front, side = Mock(), Mock()

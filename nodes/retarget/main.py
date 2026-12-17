@@ -13,7 +13,7 @@ import zmq
 
 from .demo import skeleton
 from .kinematics import Tree
-from .mapper import Mapper
+from .mapper import ALGORITHMS, Mapper
 
 ROOT = Path(__file__).resolve().parents[2]
 CLOCK = socket.gethostname()[:80] + "-" + Path("/proc/sys/kernel/random/boot_id").read_text().strip()
@@ -44,6 +44,87 @@ def inputs(sub, demo, camera):
                 continue
 
 
+def commands(mapper, sub, demo, endpoint):
+    if mapper.controller is None:
+        for msg in inputs(sub, demo, mapper.camera):
+            try:
+                received = mono()
+                result = mapper.process(msg, received, CLOCK)
+            except (KeyError, IndexError, ValueError, TypeError, ArithmeticError) as exc:
+                print(f"Rejected skeleton {exc}", file=sys.stderr)
+                continue
+            if result is not None:
+                yield msg, received, result
+        return
+
+    # Only one frame is ever being estimated. New arrivals replace the waiting
+    # frame; the control clock never waits for skeleton inference to finish.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = queued = current = None
+        seq = 0
+        deadline = camera_due = mono()
+        for topic in (b"arm.state", b"hand.state"):
+            sub.setsockopt(zmq.SUBSCRIBE, topic)
+        if demo:
+            sub.connect(endpoint)
+        while True:
+            now = mono()
+            if demo and now >= camera_due:
+                seq += 1
+                queued = skeleton(seq, now, CLOCK, mapper.camera)
+                camera_due = now+33333
+            for _ in range(12):
+                if not sub.poll(0):
+                    break
+                parts = sub.recv_multipart()
+                if len(parts) != 2 or len(parts[1]) > 131072:
+                    continue
+                try:
+                    value = json.loads(parts[1])
+                    if not isinstance(value, dict):
+                        continue
+                    if parts[0] == b"camera.skeleton" and not demo:
+                        queued = value
+                    elif (parts[0] in (b"arm.state", b"hand.state") and
+                          value.get("clock_id") == CLOCK and value.get("publisher_id") == "simulation"):
+                        mapper.controller.feedback[parts[0].split(b".")[0].decode()] = value
+                except (ValueError, RecursionError):
+                    continue
+            if pending is None and queued is not None:
+                incoming, received = queued, mono()
+                queued = None
+                pending = pool.submit(mapper.skeleton.process, incoming, received, CLOCK)
+            now = mono()
+            if now < deadline:
+                if deadline-now >= 1000:
+                    sub.poll(min(2, (deadline-now)//1000))
+                else:
+                    time.sleep((deadline-now)/1e6)
+                continue
+            deadline += (1+(now-deadline)//10000)*10000
+            frame = None
+            if pending is not None and pending.done():
+                try:
+                    frame = pending.result()
+                except (KeyError, IndexError, ValueError, TypeError, ArithmeticError) as exc:
+                    print(f"Rejected skeleton {exc}", file=sys.stderr)
+                pending = None
+                if frame is not None:
+                    current = incoming, received
+            if current is None:
+                continue
+            msg, when = current
+            if now-msg["sample_mono_us"] >= 120000:
+                current = None
+                continue
+            result = mapper.control(msg, frame, now)
+            if result is not None:
+                yield msg, when, result
+                if not result["valid"]:
+                    current = None
+
+
 def run(args):
     if args.inspect_urdf:
         tree = Tree(args.inspect_urdf)
@@ -53,7 +134,7 @@ def run(args):
             role = f"mimic {source.get('joint')}" if source is not None else joint.get("type")
             print(f"{parent} -> {child}  {joint.get('name')}  ({role})")
         return
-    mapper = Mapper(args.profile)
+    mapper = Mapper(args.profile, args.algorithm)
     if args.check:
         print(mapper.robot)
         for name, s in mapper.sides.items():
@@ -75,18 +156,14 @@ def run(args):
             sub.connect(endpoints["subscribe"])
         if not args.no_publish:
             pub.connect(endpoints["publish"])
-        print(f"READY retarget {mapper.robot} input={'demo' if args.demo else 'camera.skeleton'} "
+        if args.ready_file:
+            args.ready_file.touch()
+        print(f"READY retarget {mapper.robot} algorithm={mapper.algorithm} input={'demo' if args.demo else 'camera.skeleton'} "
               f"output={'off' if args.no_publish else 'retarget.joints'}", file=sys.stderr)
-        for msg in inputs(sub, args.demo, mapper.camera):
-            try:
-                result = mapper.process(msg, mono(), CLOCK)
-            except (KeyError, IndexError, ValueError, TypeError, ArithmeticError) as exc:
-                print(f"Rejected skeleton {exc}", file=sys.stderr)
-                continue
-            if result is None:
-                continue
+        for msg, received, result in commands(mapper, sub, args.demo, endpoints["subscribe"]):
             seq += 1
-            result.update(msg_type="RetargetJoints", version="1.0", sequence=seq, timestamp=time.time_ns()//1000,
+            result.update(algorithm=mapper.algorithm, map_received_us=received, map_ready_us=mono(),
+                          msg_type="RetargetJoints", version="1.0", sequence=seq, timestamp=time.time_ns()//1000,
                           sample_mono_us=msg["sample_mono_us"], clock_id=CLOCK, session_id=session,
                           publisher_id="retarget", source_sequence=msg["sequence"], demo=args.demo)
             data = json.dumps(result, allow_nan=False, separators=(",", ":"))
@@ -111,12 +188,14 @@ def run(args):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--algorithm", choices=ALGORITHMS, default="classic")
     cli.add_argument("--profile", type=Path, default=ROOT / "config/retarget/aviator.yaml")
     cli.add_argument("--system", type=Path, default=ROOT / "config/system.yaml")
     cli.add_argument("--inspect-urdf", type=Path, help="List links, joints and mimic parents")
     cli.add_argument("--check", action="store_true", help="Validate URDF and list independent joints")
     cli.add_argument("--demo", action="store_true", help="Generate test skeletons at 30 Hz")
     cli.add_argument("--frames", type=int)
+    cli.add_argument("--ready-file", type=Path, help="Touch after loading model and connecting to bus")
     cli.add_argument("--json", action="store_true")
     cli.add_argument("--no-publish", action="store_true")
     try:

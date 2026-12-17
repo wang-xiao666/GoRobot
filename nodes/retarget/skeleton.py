@@ -3,11 +3,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .filters import BodyFilter
+from .estimation import estimate
+from .filters import BodyFilter, StillnessGate
 from .human import Observation, SIDES, Tracker
 from .prior import ArmPrior
 from .reconstruction import ArmFit, project
 from .torso import Torso
+from .window import ArmGraph
 
 TIMEOUT_US = 200_000
 
@@ -47,11 +49,18 @@ class ArmTrack:
     def __init__(self, profile):
         self.reconstruct = profile.get("reconstruction", True)
         self.prediction_ms = profile.get("prediction_ms", 150)
+        self.adaptive = profile.get("adaptive_estimation", False)
+        self.lead_ms = float(profile.get("lead_ms", 0.))
+        if not 0 <= self.lead_ms <= 40:
+            raise ValueError("lead_ms must be between 0 and 40")
         self.frames = profile.get("startup_frames", 3)
         self.jump = float(profile.get("max_jump_m", .16))
         if not 0 < self.jump < np.inf or type(self.frames) is not int or self.frames < 1:
             raise ValueError("Invalid arm tracking settings")
-        self.body_filter = BodyFilter(profile.get("filters", {}))
+        self.graph = ArmGraph() if profile.get("window_estimation") else None
+        filters = profile.get("filters", {})
+        self.body_filter = BodyFilter(filters)
+        self.still = StillnessGate(filters.get("still_arm_m", 0.))
         cfg = profile.get("human_prior")
         self.prior = ArmPrior(cfg) if cfg is not None else None
         self.reset()
@@ -63,12 +72,16 @@ class ArmTrack:
 
     def reset_arm(self):
         self.body_filter.reset()
+        self.still.reset()
+        if self.graph:
+            self.graph.reset()
         if self.prior:
             self.prior.reset()
         self.last, self.good = None, 0
         self.pending_upper = None
         self.last_source, self.blend_until = None, 0
         self.coasting = False
+        self.fresh = False
 
     def shoulder_jump(self, body, stamp):
         """Require a second observation for implausibly fast upper-arm turns."""
@@ -105,9 +118,10 @@ class ArmTrack:
             return self.last + gain*shift
         return body
 
-    def update(self, obs, stamp, sample, reason, limb, info, confidence):
+    def update(self, obs, stamp, sample, reason, limb, info, confidence, latency_us=0):
         if stamp-self.arm_seen >= TIMEOUT_US:
             self.reset_arm()
+        previous_fresh, self.fresh = self.fresh, False
         predicted = sample != stamp
         body = obs.body if predicted else self.bridge(obs, stamp)
         status = "HOLD"
@@ -123,13 +137,35 @@ class ArmTrack:
         elif not predicted and self.shoulder_jump(body, stamp):
             status, reason = "OUTLIER", "SHOULDER_JUMP"
         else:
+            observation = body
+            if (self.adaptive and self.fit and previous_fresh and not predicted and
+                    self.good >= self.frames and self.arm_seen == self.fit.motion.stamp and
+                    self.last_source == obs.source and obs.source in ("DEPTH", "FUSED") and
+                    stamp >= self.blend_until and info.get("fit") == "RAW"):
+                observation = estimate(self.fit.motion, body, self.last, confidence, stamp,
+                                       latency_us, self.lead_ms, info)
+            if self.graph:
+                if predicted or info.get("fit") != "RAW" or self.coasting:
+                    self.graph.reset()
+                else:
+                    smoothed = self.graph.update(body, stamp, confidence, obs.source, info)
+                    observation = smoothed + (observation-body)
+            # Do not extrapolate tracking noise as velocity if neither
+            # joint is visible and the arm was stationary. A measured
+            # elbow or wrist still participates in partial reconstruction.
+            resting = (predicted and self.still.anchor is not None
+                       and set(info.get("predicted", ())) == {"elbow", "wrist"})
+            if resting:
+                observation = self.still.anchor
+            elif predicted or obs.source != self.last_source or info.get("fit", "RAW") != "RAW":
+                self.still.reset()
             if not predicted:
                 if self.coasting:
                     info["reacquired_ms"] = (stamp-self.arm_seen)//1000
                 self.last, self.arm_seen, self.last_source = body, stamp, obs.source
                 self.good += 1
             self.coasting = predicted
-            filtered, evidence = self.body_filter.update(body, obs.evidence, stamp)
+            filtered, evidence = self.body_filter.update(observation, obs.evidence, stamp)
             if self.good >= self.frames:
                 if self.prior:
                     filtered = self.prior.constrain(filtered, stamp, predicted, info)
@@ -140,15 +176,35 @@ class ArmTrack:
                     if obs.hand is not None and obs.hand[0] is not None:
                         palm = self.prior.check_palm(obs.hand[0], filtered, stamp, info)
                         obs = obs._replace(hand=(palm, obs.hand[1]))
+                if resting:
+                    filtered, evidence = self.still.anchor, self.still_evidence
+                elif not predicted and info.get("fit", "RAW") == "RAW":
+                    # Monocular estimates have higher depth variance. Only
+                    # increase the exit radius, not the threshold for motion.
+                    if self.still.anchor is None:
+                        self.still_evidence = evidence
+                    filtered = self.still.update(body, filtered, stamp, 1.15 if obs.source == "MODEL" else 1.)
+                    if self.still.anchor is not None:
+                        evidence = self.still_evidence
+                info["pose_still"] = self.still.anchor is not None
                 if not predicted:
                     limb.accept(body, stamp)
                     if self.fit:
                         constrained = "plane_prior" in info or "flex_prior" in info
-                        self.fit.accept(filtered if constrained else body, stamp, confidence)
+                        # Never train the motion forecast on its own lead.
+                        use_prior = constrained and observation is body
+                        self.fit.accept(filtered if use_prior else body, stamp, confidence)
+                        if self.adaptive:
+                            self.fresh = info.get("fit") == "RAW" and not constrained
+                            sigma = self.fit.motion.uncertainty(stamp)
+                            info["segment_sigma_m"] = sigma.round(5).tolist()
                 info["status"] = "TRACKING"
-                info["directed_motion"] = self.body_filter.moving
+                info["directed_motion"] = self.body_filter.moving and not info["pose_still"]
                 return ArmPose(obs._replace(body=filtered, evidence=evidence), sample, info)
             status = "CALIBRATING"
+        if self.graph:
+            self.graph.reset()
+        self.still.reset()
         info["status"] = status
         if reason and status != "CALIBRATING":
             info["reason"] = reason
@@ -214,14 +270,23 @@ class HumanSkeleton:
             if sample != stamp and now-sample >= TIMEOUT_US:
                 obs, reason = obs._replace(body=None), "PREDICTION_EXPIRED"
                 info["fit"] = "HOLD"
-            if sample == stamp and obs.body is not None and not limb.confirm(obs.body, obs.source, stamp):
+            follow = False
+            if track.graph and obs.source == "MODEL" and msg["valid"] and len(msg["pose"]) == 33:
+                try:
+                    a, b, l, r = [msg["pose"][k] for k in (11, 12, 15, 16)]
+                    width = abs(a["x"]-b["x"])
+                    follow = (width > .07 and abs(l["x"]-r["x"]) < .65*width and
+                              min(l["visibility"], r["visibility"]) >= self.confidence)
+                except (KeyError, TypeError):
+                    pass
+            if sample == stamp and obs.body is not None and not limb.confirm(obs.body, obs.source, stamp, follow):
                 obs, reason = obs._replace(body=None), "POSE_CONFLICT"
             i = int(name == "right")
             points = ([msg["pose"][k+i] for k in (11, 13, 15)]
                       if msg["valid"] and len(msg["pose"]) == 33 else [{}, {}, {}])
             quality = scores(points, "model_m" if obs.source == "MODEL" else field)
             trust = [min(quality[:2]), min(quality[1:])]
-            arm = track.update(obs, stamp, sample, reason, limb, info, trust)
+            arm = track.update(obs, stamp, sample, reason, limb, info, trust, now-stamp)
             self.describe(arm, points, quality, basis, msg, track)
             arms[name] = arm
         palms = {k: basis.T @ point for k, point in self.tracker.palms.items()}

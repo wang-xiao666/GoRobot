@@ -106,6 +106,46 @@ class CaptureTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "grab failed"):
             next(zed_frames(sl, camera, {}, guard=StereoFrameGuard()))
 
+    def test_batched_depth_matches_scalar_at_edges_and_on_bad_depth(self):
+        from types import SimpleNamespace
+        from nodes.zed2i.landmarks import depth_sample, depth_batch
+        rng = np.random.default_rng(713)
+        depth = rng.normal(1.5, .03, (50, 80)).astype("f")
+        depth[:15, :20] = np.nan
+        depth[::5, ::3] = np.inf
+        depth[22:32] = -1.
+        depth[:, 58:] = 2.4
+        cost = rng.uniform(5, 90, depth.shape).astype("f")
+        cost[12:22] = 99.
+        cost[35:37] = np.nan
+        frame = Frame(None, 1, depth, dict(cx=40, cy=25, fx=50, fy=49), confidence=cost)
+        points = [SimpleNamespace(x=x, y=y) for x, y in rng.uniform(-.01, 1.01, (512, 2))]
+        points.extend(SimpleNamespace(x=x, y=y) for x, y in [(0, 0), (1, .5), (.9999, .9999)])
+        for confidence in (cost, None):
+            frame.confidence = confidence
+            for p, (xyz, q) in zip(points, depth_batch(frame, points), strict=True):
+                ref, score = depth_sample(frame, p.x, p.y)
+                self.assertEqual(xyz is None, ref is None)
+                if ref is not None:
+                    np.testing.assert_allclose(xyz, ref, atol=1e-6)
+                self.assertAlmostEqual(q, score, places=6)
+        frame.depth = None
+        self.assertEqual(depth_batch(frame, points), [(None, 0.)]*len(points))
+
+    def test_side_palm_result_never_reuses_an_old_frame(self):
+        from concurrent.futures import Future
+        with Landmarkers("lite", side_palms=True) as model:
+            frame = Frame(np.zeros((64, 64, 3), np.uint8), 100000)
+            old = Future()
+            with patch.object(model.worker, "submit", return_value=old) as submit:
+                self.assertEqual(model.detect(frame)[1], [])
+                self.assertEqual(model.detect(frame)[1], [])
+                submit.assert_called_once()
+                old.set_result(None)
+                submit.return_value = Future()
+                self.assertEqual(model.detect(frame)[1], [])
+                self.assertEqual(submit.call_count, 2)
+
     def test_depth(self):
         z = np.full((9, 10), 2, np.float32)
         z[4, 6] = np.nan

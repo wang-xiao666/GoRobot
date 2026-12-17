@@ -7,6 +7,8 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
+from nodes.multiview.palms import PALM
+
 MODELS = Path(__file__).resolve().parents[2] / "models/mediapipe"
 vision = mp.tasks.vision
 
@@ -47,17 +49,67 @@ def camera_xyz(frame, x, y):
     return depth_sample(frame, x, y)[0]
 
 
+# Gather only 25 samples per landmark. Padding outside the image must not
+# duplicate border pixels or contribute to the patch's support fraction.
+_DY, _DX = np.mgrid[-2:3, -2:3].reshape(2, -1)
+
+
+def depth_batch(frame, normalized):
+    if frame.depth is None or not normalized:
+        return [(None, 0.)]*len(normalized)
+    h, w = frame.depth.shape
+    uv = np.array([(p.x, p.y) for p in normalized])*[w, h]
+    inside = ((uv >= 0) & (uv < [w, h])).all(axis=1)
+    u, v = np.where(inside[:, None], uv, 0.).astype(np.intp).T
+    x, y = u[:, None]+_DX, v[:, None]+_DY
+    mask = (x >= 0) & (x < w) & (y >= 0) & (y < h)
+    size = mask.sum(axis=1)
+    x, y = x.clip(0, w-1), y.clip(0, h-1)
+    patch = frame.depth[y, x]
+    valid = mask & np.isfinite(patch) & (patch > 0)
+
+    def median(selected, count):
+        ordered = np.sort(np.where(selected, patch, np.inf), axis=1)
+        row = np.arange(len(count))
+        # A row without samples will be rejected below.
+        return np.where(count > 0, (ordered[row, (count-1)//2]+ordered[row, count//2])*.5, 0.)
+
+    count = valid.sum(axis=1)
+    z = median(valid, count)
+    inliers = valid & (np.abs(patch-z[:, None]) < np.maximum(.025, .03*z[:, None]))
+    n = inliers.sum(axis=1)
+    z = median(inliers, n)
+    ok = inside & (count >= np.maximum(3, .24*size)) & (n >= np.maximum(3, .65*count))
+
+    def mean(values):
+        return np.where(inliers, values, 0.).sum(axis=1)/np.maximum(n, 1)
+
+    cost = 0.
+    if frame.confidence is not None:
+        cost = mean(frame.confidence[y, x])
+        ok &= np.isfinite(cost) & (cost < 95)
+    spread = mean(np.abs(patch-z[:, None]))
+    quality = np.sqrt(n/size)*(1-np.maximum(cost, 0)/100)/(1+spread/(.015*z+.005))
+    if not ok.any():
+        return [(None, 0.)]*len(normalized)
+    k = frame.intrinsics
+    xyz = np.column_stack(((uv[:, 0]-k["cx"])*z/k["fx"], (uv[:, 1]-k["cy"])*z/k["fy"], z))
+    return [(p, q) if use else (None, 0.) for p, q, use in zip(xyz.tolist(), quality.tolist(), ok)]
+
+
 def points(frame, normalized, world):
     result = []
-    for p, q in zip(normalized, world, strict=True):
-        xyz, quality = depth_sample(frame, p.x, p.y)
+    samples = depth_batch(frame, normalized)
+    for p, q, (xyz, quality) in zip(normalized, world, samples, strict=True):
         result.append(dict(x=p.x, y=p.y, z=p.z, visibility=p.visibility, presence=p.presence,
                            model_m=[q.x, q.y, q.z], camera_m=xyz, depth_quality=quality))
     return result
 
 
 class Landmarkers(ExitStack):
-    def __init__(self, variant, pose_only=False):
+    def __init__(self, variant, pose_only=False, side_palms=False):
+        self.side_palms = side_palms
+        self.pending = None
         super().__init__()
         self.last_ms = -1
         def options(name):
@@ -73,8 +125,9 @@ class Landmarkers(ExitStack):
             self.hand = stack.enter_context(vision.HandLandmarker.create_from_options(
                 vision.HandLandmarkerOptions(base_options=options("hand_landmarker"),
                                              running_mode=vision.RunningMode.VIDEO, num_hands=2)))
-            self.crop = stack.enter_context(vision.HandLandmarker.create_from_options(
-                vision.HandLandmarkerOptions(base_options=options("hand_landmarker"), num_hands=1)))
+            if not side_palms:
+                self.crop = stack.enter_context(vision.HandLandmarker.create_from_options(
+                    vision.HandLandmarkerOptions(base_options=options("hand_landmarker"), num_hands=1)))
             self.retry_ms = 0
             self.worker = stack.enter_context(ThreadPoolExecutor(max_workers=1, thread_name_prefix="hand"))
             self.enter_context(stack.pop_all())
@@ -83,16 +136,22 @@ class Landmarkers(ExitStack):
         rgb = cv2.cvtColor(frame.bgr, cv2.COLOR_BGR2RGB)
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         self.last_ms = max(self.last_ms + 1, frame.sample_mono_us // 1000)
-        # Both models read the same immutable RGB image. Complete both before
-        # advancing to a new ZED frame, with no queue of old video samples.
-        hand_result = (self.worker.submit(self.hand.detect_for_video, image, self.last_ms)
-                       if self.hand is not None else None)
+        # Never queue side-hand work behind an unfinished previous frame.
+        hand_result = None
+        if self.hand is not None and (self.pending is None or self.pending.done()):
+            hand_result = self.worker.submit(self.hand.detect_for_video, image, self.last_ms)
+            if self.side_palms:
+                self.pending = hand_result
         body = self.pose.detect_for_video(image, self.last_ms)
         pose = (points(frame, body.pose_landmarks[0], body.pose_world_landmarks[0])
                 if body.pose_landmarks else [])
-        if hand_result is None:
+        if hand_result is None or (self.side_palms and not hand_result.done()):
             return pose, []
         palms = hand_result.result()
+        if self.side_palms:
+            # Only these five landmarks have a common physical palm frame.
+            return pose, [points(frame, [norm[i] for i in PALM], [world[i] for i in PALM])
+                          for norm, world in zip(palms.hand_landmarks, palms.hand_world_landmarks, strict=True)]
         hands = []
         for norm, world, labels in zip(palms.hand_landmarks, palms.hand_world_landmarks,
                                        palms.handedness, strict=True):

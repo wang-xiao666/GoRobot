@@ -36,7 +36,7 @@ def run(args):
         if dual:
             from nodes.multiview.fusion import dual_frames
             models = stack.enter_context(Landmarkers(variant))
-            samples = stack.enter_context(dual_frames(args.dual_config, models, variant))
+            samples = stack.enter_context(dual_frames(args.dual_config, models, variant, args.side_palms))
         elif args.image:
             frames = image_frames(args.image, cfg["camera"]["fps"])
         elif args.svo:
@@ -94,6 +94,7 @@ def run(args):
                 message.update(valid=False, status="CALIBRATING", pose=[], hands=[])
             elif lengths:
                 message["arm_lengths_m"] = lengths
+            message["vision_ready_us"] = time.monotonic_ns() // 1000
             payload = json.dumps(message, allow_nan=False, separators=(",", ":"))
             if publisher is not None:
                 publisher.send_multipart([TOPIC, payload.encode()])
@@ -122,6 +123,7 @@ def main():
     cli.add_argument("--config", type=Path, default=ROOT / "config/zed2i.yaml")
     src = cli.add_mutually_exclusive_group()
     src.add_argument("--dual", action="store_true", help="Fuse calibrated front and side ZED 2i")
+    cli.add_argument("--side-palms", action="store_true", help="Use timely side-view palm observations with --dual")
     cli.add_argument("--dual-config", type=Path, default=ROOT / "config/dual_zed.yaml")
     src.add_argument("--image", type=Path, help="Repeat a still image without SDK or depth")
     src.add_argument("--svo", type=Path, help="Read a ZED SVO/SVO2 with depth through the SDK")
@@ -136,6 +138,8 @@ def main():
     cli.add_argument("--no-preview", action="store_true", help="Disable JPEG preview socket")
     cli.add_argument("--no-publish", action="store_true", help="Disable both ZMQ outputs")
     args = cli.parse_args()
+    if args.side_palms and not args.dual:
+        cli.error("--side-palms requires --dual")
     if args.calibrate:
         args.show = True
     if args.frames < 0:

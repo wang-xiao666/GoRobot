@@ -19,6 +19,7 @@ public:
     explicit Simulation(const std::string& path, const Authorization& authorization = {}, bool managed = false);
     bool command(const aviator::Message& message, std::uint64_t now, std::string& error);
     void step(std::uint64_t now);
+    void setRetargetFeedforward(bool enabled) { feedforward_ = enabled; }
     bool retarget(const aviator::Message& message, std::uint64_t now);
     // Managed mode shares model/data with the arm physics thread. Caller holds its mutex.
     bool handCommand(const aviator::Message&, std::uint64_t now, std::string& error);
@@ -49,7 +50,7 @@ private:
         std::deque<std::pair<std::uint64_t, int>> samples;
     };
     std::array<std::array<ClosingHold, 6>, 2> closing_holds_{};
-    struct Joint { int q, v; double low, high, target; Trajectory path{}; };
+    struct Joint { int q, v; double low, high, target; Trajectory path{}; double velocity = 0; };
     std::unique_ptr<mjModel, decltype(&mj_deleteModel)> model_{nullptr, mj_deleteModel};
     std::unique_ptr<mjData, decltype(&mj_deleteData)> data_{nullptr, mj_deleteData};
     std::array<std::vector<Joint>, 2> arms_, hands_;
@@ -58,9 +59,11 @@ private:
     std::array<int, 2> camera_resolution_{640, 480};
     std::array<std::unique_ptr<aviator::InputGuard>, 3> guards_;
     std::array<bool, 2> active_{};
-    std::uint64_t target_time_ = 0, target_until_ = 0;
+    std::uint64_t target_time_ = 0, target_until_ = 0, control_time_ = 0;
     std::array<std::array<bool, 2>, 2> tracking_{};
     std::array<std::array<uint64_t, 2>, 2> group_until_{};
+    bool feedforward_ = true;
+    std::array<double, 2> arm_gain_{}, wrist_gain_{};
     unsigned trajectory_tick_ = 0;
     std::array<Json, 3> references_{Json(nullptr), Json(nullptr), Json(nullptr)};
     Json camera_command_ = Json::object();

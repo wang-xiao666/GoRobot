@@ -49,6 +49,17 @@ if(BUILD_TESTING)
       add_test(NAME flip_regression COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_flip)
       add_test(NAME retarget_sim COMMAND ${Python3_EXECUTABLE} -m tests.retarget_sim_test
                $<TARGET_FILE:aviator_bus> $<TARGET_FILE:simulation>)
+      add_test(NAME retarget_advanced COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_advanced)
+      add_test(NAME retarget_advanced_sim COMMAND ${Python3_EXECUTABLE} -m tests.retarget_sim_test
+               $<TARGET_FILE:aviator_bus> $<TARGET_FILE:simulation> advanced)
+      add_test(NAME retarget_horizon COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_horizon)
+      add_test(NAME retarget_horizon_sim COMMAND ${Python3_EXECUTABLE} -m tests.retarget_sim_test
+               $<TARGET_FILE:aviator_bus> $<TARGET_FILE:simulation> horizon)
+      set_tests_properties(retarget_horizon retarget_horizon_sim PROPERTIES
+                           WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" ENVIRONMENT "OPENBLAS_NUM_THREADS=1" TIMEOUT 60)
+      add_test(NAME teleop_response COMMAND ${Python3_EXECUTABLE} -m tests.teleop_response_test
+               $<TARGET_FILE:simulation_replay>)
+      set_tests_properties(retarget_advanced retarget_advanced_sim teleop_response PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 60)
       set_tests_properties(retarget_offline reconstruction torso_reference skeleton_memory flip_regression retarget_sim PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 60)
     endif()
   endif()

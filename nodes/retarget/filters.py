@@ -34,6 +34,79 @@ class MotionTrend:
                     and max(steps)*len(steps) < 1.8*path)
 
 
+class StillnessGate:
+    """Keep a fixed task reference through small, directionless fluctuations.
+
+    The measurement history remains live. In particular, compare slow motion
+    against the stationary reference, never against the last emitted step.
+    """
+    def __init__(self, radius, angular=False):
+        self.angular = angular
+        self.radius = float(radius)
+        if not np.isfinite(self.radius) or self.radius < 0:
+            raise ValueError("Invalid stillness radius")
+        self.history = deque(maxlen=32)
+        self.reset()
+
+    def reset(self):
+        self.history.clear()
+        self.anchor = None
+        self.raw_center = None
+        self.outside = False
+
+    def update(self, raw, filtered, stamp, scale=1.):
+        if not self.radius:
+            return filtered
+        radius = self.radius*scale
+        h = self.history
+        if h and not 0 < stamp-h[-1][0] < 150000:
+            self.reset()
+        while h and stamp-h[0][0] > 320000:
+            h.popleft()
+        step = np.linalg.norm(raw-h[-1][1]) if h else 0.
+        h.append((stamp, raw, filtered, step))
+        # A coherent small displacement is meaningful even inside the radius.
+        # Use measurements, not the low-pass filter's own settling motion.
+        moving = False
+        if len(h) >= 5:
+            net = np.linalg.norm(raw-h[-5][1])
+            steps = [h[-j][3] for j in (1, 2, 3, 4)]
+            path = sum(steps)
+            moving = net > .02*self.radius and net > .965*path and max(steps) < .55*path
+        if self.anchor is not None:
+            delta = filtered-self.anchor
+            error = np.linalg.norm(delta)
+            # A short deliberate step can settle entirely inside the band.
+            # Require a distinct tight cluster, not one outlying sample.
+            if not moving and len(h) >= 4 and error > .15*radius and step < .2*error:
+                recent = np.asarray([h[-j][1] for j in (1, 2, 3, 4)])
+                shift = recent.mean(axis=0)-self.raw_center
+                moving = np.vdot(shift, delta) > .5*error**2 and np.linalg.norm(recent-raw) < .3*error
+            # Do not drop the full accumulated offset into IK on a marginal
+            # departure. Small persistent drift moves the reference only by
+            # its excess. A clear excursion or coherent motion releases it.
+            if not moving and error < 2*radius:
+                outside = error > radius
+                if outside and self.outside:
+                    gain = 2.*(error-radius)/error
+                    if self.angular:
+                        axis = cv2.Rodrigues(filtered @ self.anchor.T)[0]
+                        self.anchor = cv2.Rodrigues(gain*axis)[0] @ self.anchor
+                    else:
+                        self.anchor = self.anchor+gain*delta
+                    self.raw_center = self.raw_center+gain*(raw-self.raw_center)
+                self.outside = outside
+                return self.anchor
+            self.reset()
+        elif not moving and len(h) >= 4 and stamp-h[0][0] >= 225000:
+            values = np.asarray([e[2].ravel() for e in h])
+            deviation = np.linalg.norm(values-values.mean(axis=0), axis=1)
+            if deviation.max() <= .55*self.radius and deviation[-1] <= .30*self.radius:
+                self.anchor = filtered.copy()
+                self.raw_center = np.mean([e[1] for e in h], axis=0)
+        return filtered
+
+
 class OneEuro:
     def __init__(self, settings, angular=False):
         self.minimum, self.beta = map(float, settings)

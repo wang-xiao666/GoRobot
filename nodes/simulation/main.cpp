@@ -21,7 +21,7 @@ namespace {
 volatile std::sig_atomic_t stopping = 0;
 void stop(int) { stopping = 1; }
 void usage() {
-    aviator::Logger::info("simulation [--config system.yaml] [--model path] [--headless] [--no-camera] [--retarget]\n"
+    aviator::Logger::info("simulation [--config system.yaml] [--model path] [--headless] [--no-camera] [--retarget] [--no-feedforward]\n"
         "  [--camera-config camera.yaml] [--camera-id cockpit] [--no-camera-window]\n"
         "  [--preview-endpoint endpoint|off] [--recording-config recording.yaml]\n"
         "  [--duration seconds] [--pub-endpoint endpoint] [--sub-endpoint endpoint]\n"
@@ -103,7 +103,7 @@ int main(int argc, char** argv) try {
     std::string model, pub_endpoint, sub_endpoint, camera_config, preview_endpoint, recording_config;
     std::string camera_id = "cockpit";
     simulation::Authorization auth;
-    bool retarget = false, headless = false, no_camera = false, camera_window = true;
+    bool retarget = false, feedforward = true, headless = false, no_camera = false, camera_window = true;
     double duration = 0;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -111,6 +111,7 @@ int main(int argc, char** argv) try {
             usage();
             return 0;
         }
+        if (arg == "--no-feedforward") { feedforward = false; continue; }
         if (arg == "--retarget") { retarget = true; continue; }
         if (arg == "--headless") {
             headless = true;
@@ -177,6 +178,7 @@ int main(int argc, char** argv) try {
     if (model.empty())
         model = settings.path("model").string();
     simulation::Simulation sim(model, auth, !retarget);
+    sim.setRetargetFeedforward(feedforward);
     sim.setCameraId(camera_id);
     sim.setInitialWheel(settings.initial_wheel.angle, settings.initial_wheel.displacement);
     if (retarget) {

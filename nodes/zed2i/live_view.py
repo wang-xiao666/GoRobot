@@ -124,14 +124,17 @@ class LiveView:
         header = dict(view="operator", us=time.monotonic_ns()//1000,
                       w=out.shape[1], h=out.shape[0],
                       camera={k: message.get(k) for k in ("sequence", "sample_mono_us", "source",
-                              "status", "pose_model", "session_id", "arm_lengths_m", "sensor_us", "multiview")})
+                              "status", "pose_model", "session_id", "arm_lengths_m", "sensor_us",
+                              "multiview", "vision_ready_us")})
         target = self.state.get(b"retarget.joints", {})
         header["camera"].update(arm_points=message.get("pose", [])[11:17],
                                 hip_points=message.get("pose", [])[23:25],
                                 hands=message.get("hands", []), intrinsics=message.get("intrinsics"),
                                 image_width=message.get("image_width"), image_height=message.get("image_height"))
         header["command"] = {k: target.get(k) for k in ("source_sequence", "sample_mono_us",
-                                                        "tracking", "positions", "reference_frame")}
+                                                        "tracking", "positions", "reference_frame",
+                                                        "map_received_us", "map_ready_us", "algorithm",
+                                                        "control_mono_us", "collision_hold", "feedback_used") if k in target}
         for topic, group, fields in (
                 (b"arm.state", "arms", ("status", "elbow_flex_deg", "joint_position", "wrist_center_m")),
                 (b"hand.state", "hands", ("status", "drive_position_normalized"))):
@@ -190,8 +193,11 @@ class LiveView:
         multi = (message or {}).get("multiview")
         if multi:
             skew = f"{multi['skew_ms']:+.1f}ms" if "skew_ms" in multi else "no B"
-            label(f"Dual {multi['status']}   {len(multi['sources'])} pts   {skew}", .018, row,
-                  (90, 230, 170) if multi["sources"] else (40, 170, 255))
+            palms = len(multi.get("fused_palms", []))
+            points = len(multi["sources"])
+            detail = f"{points} pts + {palms} palms" if palms else f"{points} pts"
+            label(f"Dual {multi['status']}  {detail}  {skew}", .018, row,
+                  (90, 230, 170) if points or palms else (40, 170, 255))
         else:
             label(self.source, .018, row)
         label(f"{self.fps:.1f} fps", .42, row)

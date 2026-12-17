@@ -17,7 +17,7 @@ from nodes.retarget.main import CLOCK, mono
 
 
 @contextmanager
-def simulation(bus_path, sim_path, duration=25):
+def simulation(bus_path, sim_path, duration=25, algorithm="classic"):
     with ExitStack() as stack:
         tmp = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         with ExitStack() as ports:
@@ -38,7 +38,8 @@ def simulation(bus_path, sim_path, duration=25):
 
         bus = launch(bus_path, "--config", system, "--lock-file", tmp / "bus.lock")
         sim = launch(sim_path, "--config", system, "--retarget", "--headless", "--duration", str(duration))
-        node = launch(sys.executable, "-m", "nodes.retarget.main", "--system", system)
+        node = launch(sys.executable, "-m", "nodes.retarget.main", "--system", system, "--algorithm", algorithm,
+                      "--ready-file", tmp / "ready")
         ctx = stack.enter_context(zmq.Context())
         src = stack.enter_context(ctx.socket(zmq.PUB))
         sink = stack.enter_context(ctx.socket(zmq.SUB))
@@ -57,13 +58,13 @@ def simulation(bus_path, sim_path, duration=25):
                 topic, body = sink.recv_multipart()
                 states[topic] = json.loads(body)
 
-        while not {b"arm.state", b"hand.state"} <= states.keys():
+        while not (tmp / "ready").exists() or not {b"arm.state", b"hand.state"} <= states.keys():
             read(100)
         yield src, states, read
 
 
 def check():
-    with simulation(sys.argv[1], sys.argv[2]) as (src, states, read):
+    with simulation(sys.argv[1], sys.argv[2], algorithm=sys.argv[3] if len(sys.argv) > 3 else "classic") as (src, states, read):
         sides = ("left", "right")
         home = {s: np.array(states[b"arm.state"]["arms"][s]["joint_position"]) for s in sides}
         motion, closure = dict.fromkeys(sides, 0.), dict.fromkeys(sides, 0.)

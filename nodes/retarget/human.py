@@ -173,7 +173,15 @@ class Tracker:
                         span = np.mean([vector(pts[n]["model_m"]) for n in (5, 9, 13, 17)], axis=0)
                         length = np.linalg.norm(span-vector(root["model_m"]))
                         if .035 < length < .14:
-                            self.palms[side] = origin + .6*length*frame[:, 1]
+                            forward = length*frame[:, 1]
+                            if root.get("multiview") and fused:
+                                # Blend only geometrically verified MCP centres.
+                                # Limit their influence on the relative palm task.
+                                centre = np.mean([vector(pts[n]["camera_m"]) for n in (5, 9, 13, 17)], axis=0)
+                                delta = centre-origin-forward
+                                if np.linalg.norm(delta) < .03:
+                                    forward += .5*delta
+                            self.palms[side] = origin + .6*forward
                 except (KeyError, TypeError, ValueError):
                     pass
             past = self.history.get(side)

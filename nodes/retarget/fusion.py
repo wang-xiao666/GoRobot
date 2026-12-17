@@ -184,7 +184,7 @@ class Limb:
         bones = np.array([elbow, wrist-elbow])
         return bones / np.maximum(np.linalg.norm(bones, axis=1)[:, None], 1e-6)
 
-    def confirm(self, body, source, stamp):
+    def confirm(self, body, source, stamp, follow=False):
         if self.anchor is None or stamp-self.anchor_us > 600000:
             return True
         current = self.directions(body)
@@ -197,7 +197,11 @@ class Limb:
         if self.pending is not None:
             previous, mono, first, last, count = self.pending
             if mono == mode and stamp-last < 90000 and self.change(current, previous) < 16:
-                self.pending = previous, mono, first, stamp, count+1
+                # During a crossing, compare consecutive model poses. A
+                # moving forearm can leave the first candidate in <100 ms.
+                # Depth patches still require agreement with that first pose.
+                candidate = current if follow and mode else previous
+                self.pending = candidate, mono, first, stamp, count+1
                 return count >= 3 and stamp-first >= 95000
         self.pending = current, mode, stamp, stamp, 1
         return False

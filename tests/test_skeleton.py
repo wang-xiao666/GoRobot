@@ -2,10 +2,14 @@
 import json
 import unittest
 
+import cv2
 import numpy as np
 
+from nodes.retarget.demo import skeleton
+from nodes.retarget.filters import StillnessGate
 from nodes.retarget.mapper import Mapper
 from nodes.retarget.skeleton import HumanSkeleton
+from tests.retarget_benchmark import noisy_skeletons
 from tests.test_reconstruction import camera, PROFILE
 from tests.test_torso import motion
 
@@ -26,6 +30,105 @@ def masked(i, *indices):
     for idx in indices:
         msg["pose"][idx] = {}
     return msg
+
+
+class StillnessTests(unittest.TestCase):
+    def test_noise_stops_before_ik_with_fresh_tracking(self):
+        for hz in (15, 30):
+            mapper = Mapper(PROFILE)
+            raw, goals, joints = [], [], []
+            for msg in noisy_skeletons(hz, 5):
+                result = mapper.process(msg, msg["sample_mono_us"], msg["clock_id"])
+                if msg["sequence"] <= 2*hz:
+                    continue
+                raw.append(msg["pose"][15]["camera_m"])
+                targets = []
+                for state in result["tracking"].values():
+                    self.assertTrue(state["arm"] and state["hand"])
+                    self.assertEqual(state["arm_sample_us"], msg["sample_mono_us"])
+                    self.assertTrue(state["pose_still"] and state["palm_still"])
+                    targets.extend(state["wrist_goal_m"])
+                goals.append(targets)
+                joints.append(np.concatenate([s.arm.q for s in mapper.sides.values()]))
+            self.assertGreater(np.linalg.norm(np.std(raw, axis=0)), .004)
+            self.assertLess(np.linalg.norm(np.std(goals, axis=0)), .0005)
+            self.assertLess(np.ptp(np.degrees(joints), axis=0).max(), 1.)
+
+    def test_slow_small_wrist_motion(self):
+        mapper = Mapper(PROFILE)
+        for i in range(1, 81):
+            msg = camera(i, "bent")
+            dx = .0005*np.clip(i-55, 0, 18)
+            point = msg["pose"][15]
+            for key in ("camera_m", "model_m"):
+                point[key][0] += dx
+            point["x"] += .5625*dx/1.5
+            state = step(mapper, msg)["tracking"]["left"]
+            if i == 55:
+                self.assertTrue(state["pose_still"])
+                start = np.array(state["wrist_goal_m"])
+                q = mapper.sides["left"].arm.q.copy()
+            if i == 59:
+                self.assertFalse(state["pose_still"])
+        self.assertGreater(np.linalg.norm(state["wrist_goal_m"]-start), .006)
+        self.assertGreater(np.linalg.norm(mapper.sides["left"].arm.q-q), np.radians(1))
+
+    def test_static_occlusion_does_not_extrapolate_noise(self):
+        mapper = Mapper(PROFILE)
+        for i, msg in enumerate(noisy_skeletons(30, 4), 1):
+            if i > 100:
+                msg["pose"][13], msg["pose"][15], msg["hands"] = {}, {}, []
+            state = mapper.process(msg, msg["sample_mono_us"], msg["clock_id"])["tracking"]["left"]
+            if i == 100:
+                goal, stamp = state["wrist_goal_m"], state["arm_sample_us"]
+            elif 100 < i < 105:
+                self.assertEqual(state["fit"], "PREDICTED")
+                self.assertEqual(state["arm_sample_us"], stamp)
+                np.testing.assert_allclose(state["wrist_goal_m"], goal)
+            elif i >= 105:
+                self.assertFalse(state["arm"])
+
+    def test_fingers_independent_of_static_arm(self):
+        mapper = Mapper(PROFILE)
+        commands = []
+        for i in range(1, 75):
+            stamp = 1000000+i*33333
+            msg = skeleton(43, stamp, "local")
+            msg["sequence"] = i
+            hand = skeleton(i, stamp, "local")["hands"][0]
+            for p, moving in zip(msg["hands"][0]["landmarks"], hand["landmarks"]):
+                p["model_m"] = moving["model_m"]
+            state = step(mapper, msg)["tracking"]["left"]
+            if i > 25:
+                self.assertTrue(state["pose_still"] and state["hand"])
+                commands.append(mapper.sides["left"].hand.q.copy())
+        self.assertGreater(np.ptp(commands, axis=0).max(), .1)
+
+    def test_step_motion_and_gap(self):
+        for distance, frames in ((.008, 4), (.04, 1), (.004, 1)):
+            gate = StillnessGate(.016)
+            for i in range(12):
+                gate.update(np.zeros(3), np.zeros(3), i*33333)
+            self.assertIsNotNone(gate.anchor)
+            delta = np.array([distance, 0., 0.])
+            for i in range(frames):
+                stamp = (12+i)*33333 + (200000 if distance == .004 else 0)
+                emitted = gate.update(delta, delta, stamp)
+            np.testing.assert_allclose(emitted, delta)
+            self.assertIsNone(gate.anchor)
+
+    def test_palm_jitter_and_deliberate_rotation(self):
+        gate = StillnessGate(2*np.sqrt(2)*np.sin(np.radians(3.)/2), angular=True)
+        for i, degrees in enumerate([0.]*12 + [.6, -.5, .4, -.3, 4., 4., 12.]):
+            rotation = cv2.Rodrigues(np.array([0., 0., np.radians(degrees)]))[0]
+            emitted = gate.update(rotation, rotation, i*33333)
+            if i <= 16:
+                np.testing.assert_allclose(emitted, np.eye(3))
+            elif i == 17:
+                self.assertGreater(np.linalg.norm(emitted-np.eye(3)), 0.)
+                np.testing.assert_allclose(emitted @ emitted.T, np.eye(3), atol=1e-12)
+        np.testing.assert_allclose(emitted, rotation)
+        self.assertIsNone(gate.anchor)
 
 
 class SkeletonTests(unittest.TestCase):

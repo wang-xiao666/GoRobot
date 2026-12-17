@@ -272,20 +272,32 @@ bool Simulation::retarget(const aviator::Message& message, std::uint64_t now) {
     const auto& b = message.body;
     constexpr std::uint64_t timeout = 200000;
     if (message.topic != aviator::Topic::retarget_joints || h.publisher_id != "retarget" ||
-        h.clock_id != clock_ || h.sample_mono_us <= target_time_ || h.sample_mono_us > now ||
+        h.clock_id != clock_ || h.sample_mono_us < target_time_ || h.sample_mono_us > now ||
         now - h.sample_mono_us >= timeout || !b.contains("robot_id") || b["robot_id"] != "aviator")
         return false;
+    // The IK clock may advance on a single observation. Never replace the
+    // sample clock or permit a repeated tick to resurrect an expired group.
+    const bool repeated = h.sample_mono_us == target_time_;
+    std::uint64_t tick = 0;
+    if (b.contains("control_mono_us")) {
+        if (!b["control_mono_us"].is_number_unsigned()) return false;
+        tick = b["control_mono_us"].get<std::uint64_t>();
+        if (tick > now || tick < h.sample_mono_us || tick <= control_time_) return false;
+    }
+    if (repeated && (!tick || !control_time_ || now >= target_until_)) return false;
     if (now < target_until_ && (references_[0]["session_id"] != h.session_id ||
         references_[0]["sequence"] >= h.sequence)) return false;
     if (!h.valid) {
         target_time_ = h.sample_mono_us;
         target_until_ = 0;
+        control_time_ = 0;
         return true;
     }
     if (!b.contains("positions") || !b["positions"].is_object() || !b.contains("tracking") ||
         !b.contains("motion_limits") || !b["motion_limits"].is_object()) return false;
     const auto& positions = b["positions"];
     const auto& limits = b["motion_limits"];
+    std::array<double, 2> arm_gain{}, wrist_gain{};
     auto tracking = tracking_;
     auto until = group_until_;
     const double dt = model()->opt.timestep * 2;
@@ -309,9 +321,27 @@ bool Simulation::retarget(const aviator::Message& message, std::uint64_t now) {
                 // Each group expires against its own observation. A fresh hand
                 // cannot extend the lifetime of an older arm measurement.
                 active = now - stamp < timeout;
+                if (repeated && active && (!tracking_[g][s] || stamp + timeout != group_until_[g][s]))
+                    return false;
                 until[g][s] = stamp + timeout;
             }
             const bool start = !tracking_[g][s] || now >= group_until_[g][s] || now >= target_until_;
+            // Only compensate measured motion. A predicted or reacquired
+            // pose, or a legacy producer without motion classification,
+            // still drives the original limited position controller.
+            if (g == 0 && active && !start && state[sample] == h.sample_mono_us &&
+                state.contains("fit") && state["fit"] == "RAW" && !state.contains("reacquired_ms") &&
+                !state.contains("arm_recovered_ms") && state.contains("source") &&
+                state.contains("directed_motion") && state["directed_motion"].is_boolean()) {
+                // Monocular depth fallback can produce a large apparent turn
+                // at rest. Require independent evidence of directed motion.
+                if (state["source"] == "DEPTH" || state["source"] == "FUSED")
+                    arm_gain[s] = .8;
+                else if (state["source"] == "MODEL" && state["directed_motion"] == true)
+                    arm_gain[s] = .4;
+                if (state.contains("palm") && state["palm"] == true && !state.contains("wrist_prior"))
+                    wrist_gain[s] = arm_gain[s];
+            }
             tracking[g][s] = active;
             any |= active;
             for (auto& j : sides[s]) {
@@ -335,16 +365,21 @@ bool Simulation::retarget(const aviator::Message& message, std::uint64_t now) {
     if (!any || positions.size() != count || limits.size() != count) return false;
     for (const auto& command : pending) {
         auto& j = *command.joint;
-        if (!command.active || command.start)
+        if (!command.active || command.start) {
             j.target = std::clamp(data()->qpos[j.q], j.low, j.high);
+            j.velocity = 0;
+        }
         if (command.active) {
             if (command.start) j.path.reset(j.target, command.limits, dt);
             j.path.set(command.value);
         }
     }
+    arm_gain_ = arm_gain;
+    wrist_gain_ = wrist_gain;
     tracking_ = tracking;
     group_until_ = until;
     target_time_ = h.sample_mono_us;
+    control_time_ = tick;
     target_until_ = target_time_ + timeout;
     for (int g = 0; g < 2; ++g) {
         active_[g] = true;
@@ -364,7 +399,11 @@ void Simulation::step(std::uint64_t now) {
                     tracking_[group][s] = false;
                     for (auto& j : sides[s]) j.target = std::clamp(d->qpos[j.q], j.low, j.high);
                 } else if (trajectory_tick_ % 2 == 0) {
-                    for (auto& j : sides[s]) j.target = std::clamp(j.path.advance(), j.low, j.high);
+                    for (auto& j : sides[s]) {
+                        const double next = std::clamp(j.path.advance(), j.low, j.high);
+                        j.velocity = (next - j.target) / (2*m->opt.timestep);
+                        j.target = next;
+                    }
                 }
             }
         }
@@ -374,11 +413,23 @@ void Simulation::step(std::uint64_t now) {
             }
             active_[group] = false;
         }
-        for (auto& joints : sides) for (const auto& j : joints) {
-            // Arm gains follow AviatorRobot_simple; hand gains suit the small finger inertias.
-            const double kp = group == 0 ? 1000 : 3;
-            const double limit = group == 0 ? 150 : 1;
-            d->qfrc_applied[j.v] = std::clamp(kp*(j.target-d->qpos[j.q]) + d->qfrc_bias[j.v], -limit, limit);
+        for (int s = 0; s < 2; ++s) {
+            const bool compensate = feedforward_ && target_time_ && group == 0 && tracking_[group][s];
+            for (size_t i = 0; i < sides[s].size(); ++i) {
+                const auto& j = sides[s][i];
+                const double kp = group == 0 ? 1000 : 3;
+                const double limit = group == 0 ? 150 : 1;
+                const double error = j.target-d->qpos[j.q];
+                double torque = kp*error + d->qfrc_bias[j.v];
+                if (compensate && error*j.velocity > 0) {
+                    // Use only the smoothed reference derivative. Taper to zero
+                    // at small errors and do not push beyond the reference.
+                    const double gain = i < 4 ? arm_gain_[s] : wrist_gain_[s];
+                    const double weight = std::clamp((std::abs(error)-.008)/.018, 0., 1.);
+                    torque += gain*weight*m->dof_damping[j.v]*j.velocity;
+                }
+                d->qfrc_applied[j.v] = std::clamp(torque, -limit, limit);
+            }
         }
     }
     ++trajectory_tick_;

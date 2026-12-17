@@ -51,9 +51,22 @@ GOROBOT_COCKPIT_CAMERA=1 ./scripts/sim.sh
 ./scripts/teleop.sh --dual
 ```
 
+可用 `./scripts/teleop.sh --dual --side-palms` 启用侧视手掌融合。仿真默认使用速度前馈，运行 `GOROBOT_FEEDFORWARD=0 ./scripts/teleop.sh --dual` 可对照原控制。详见[优化记录和复测方法](docs/teleop-optimization.md)。
+
 ## 骨骼遥操作
 
+双 ZED 使用带滑窗估计、目标频率为 100 Hz 的异步 IK、双臂及机械手碰撞约束和关节空间 MPC 的 AVIATOR 仿真，请运行以下命令。单机去掉 `--dual`。该模式需要新版仿真节点，原来的 `classic` 仍是默认选项。详见[适用边界与录像回放验收](docs/teleop-optimization.md)。
+
+```bash
+cmake --build build --target simulation aviator_bus -j6
+GOROBOT_ALGORITHM=horizon ./scripts/teleop.sh --dual
+```
+
+试用基于骨段协方差的观测修正、短时预测和双臂联合求解，运行 `GOROBOT_ALGORITHM=advanced ./scripts/teleop.sh --dual`。省略环境变量使用原算法。四段录像的整段仿真跟随改善有限，部分 P95 偏高，详见[分模块开关和对照数据](docs/teleop-optimization.md#2026-12-17-人体状态估计与双臂联合求解)。
+
 建议直接运行 `./scripts/teleop.sh`。AVIATOR 默认启用[独立人体骨架与运动记忆](docs/teleop-optimization.md#独立人体骨架与运动记忆)。双臂按躯干相对姿态绝对映射。肘腕短时遮挡时最多预测 150 ms，橙色圆环表示预测，红色表示保持。
+
+AVIATOR 各模式都在逆运动学求解前抑制静止时的骨骼抖动。原始画面上的检测点仍可能抖动。手指独立跟随，详见[静止判定与复测](docs/teleop-optimization.md#静止时隔离骨骼识别抖动)。
 
 需要预先提供骨长时可运行 `./scripts/teleop.sh --calibrate`，按卡通提示平举双臂，再屈肘向上。每步约 1 秒。完成后放松双臂，在相机窗口按空格开始。按 `C` 重新校准，按 `S` 跳过。默认启动时自动估计骨长。详见[校准动作图和重叠处理](docs/teleop-optimization.md#关节点重叠与人体骨长校准)。
 

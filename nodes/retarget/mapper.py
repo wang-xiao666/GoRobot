@@ -6,8 +6,9 @@ import yaml
 
 from .anatomy import Anatomy, ShoulderIK, palm_basis
 from .bimanual import Bimanual, palm_offset
+from .cooperative import refine
 from .human import FEATURES, SIDES
-from .filters import MotionTrend, OneEuro
+from .filters import MotionTrend, OneEuro, StillnessGate
 from .kinematics import Arm, Drives, Tree, vector
 from .skeleton import HumanSkeleton, TIMEOUT_US
 
@@ -67,6 +68,11 @@ class Side:
         filters = profile.get("filters", {})
         self.orientation = OneEuro(filters.get("palm", (1.25, .45)), angular=True)
         self.palm_trend = MotionTrend(.15)
+        # Frobenius distance between rotations is 2*sqrt(2)*sin(angle/2).
+        angle = np.radians(filters.get("still_palm_deg", 0.))
+        if not 0 <= angle <= np.pi:
+            raise ValueError("still_palm_deg must be in [0, 180]")
+        self.palm_gate = StillnessGate(2*np.sqrt(2)*np.sin(angle/2), angular=True)
         self.hand = Hand(tree(cfg["hand"]), cfg["hand"], filters) if "hand" in cfg else None
         self.rotation = np.asarray(a.get("camera_to_base", profile.get("camera_to_base")), dtype=float)
         if (self.rotation.shape != (3, 3) or not np.allclose(self.rotation.T @ self.rotation, np.eye(3),
@@ -102,6 +108,8 @@ class Side:
         if self.shoulder_ik:
             self.shoulder_ik.reset()
         self.orientation.reset()
+        self.palm_gate.reset()
+        self.palm_target = None
         self.palm_trend.samples.clear()
         if self.hand:
             self.hand.reset()
@@ -131,8 +139,9 @@ class Side:
             # rotation. Keep finger drives independent of this guard.
             if frame is not None and (obs.body is not None or not self.require_forearm):
                 state["palm_motion"] = self.palm_trend.update(frame, stamp)
-                self.orientation.update(self.rotation @ frame @ self.palm.T, stamp,
-                                        1.5 if state["palm_motion"] else 1.)
+                raw = self.rotation @ frame @ self.palm.T
+                filtered = self.orientation.update(raw, stamp, 1.5 if state["palm_motion"] else 1.)
+                self.palm_target = self.palm_gate.update(raw, filtered, stamp)
                 self.palm_seen = stamp
                 state["palm"] = True
             if self.hand:
@@ -147,9 +156,14 @@ class Side:
                     state["hand_status"] = "ACQUIRING"
             else:
                 state["hand_status"] = "DISABLED"
+        if not state["palm"]:
+            self.palm_gate.reset()
+        state["palm_still"] = self.palm_gate.anchor is not None
+        if state["palm_still"]:
+            state["palm_motion"] = False
         if obs.body is not None:
             self.arm_seen = pose.sample_us
-            orientation = self.orientation.value if stamp-self.palm_seen < 120000 else None
+            orientation = self.palm_target if stamp-self.palm_seen < 120000 else None
             self.solve(obs.body, obs.evidence, orientation, step, state, defer=True)
         for group in ("arm", "hand"):
             observed = pose.sample_us if group == "arm" else stamp
@@ -197,11 +211,20 @@ class Side:
         return state
 
 
+ALGORITHMS = ("classic", "estimate", "predict", "coupled", "advanced", "horizon")
+
+
 class Mapper:
-    def __init__(self, path):
+    def __init__(self, path, algorithm="classic"):
+        if algorithm not in ALGORITHMS:
+            raise ValueError(f"Unknown retarget algorithm {algorithm}")
+        self.algorithm = algorithm
         path = Path(path)
         cfg = yaml.safe_load(path.read_text())
         self.robot = cfg["robot_id"]
+        cfg["window_estimation"] = algorithm == "horizon"
+        cfg["adaptive_estimation"] = algorithm in ("estimate", "predict", "advanced", "horizon")
+        cfg["lead_ms"] = cfg.get("lead_ms", 30.) if algorithm in ("predict", "advanced", "horizon") else 0.
         # Legacy robot profiles opt into reconstruction explicitly.
         self.skeleton = HumanSkeleton({"reconstruction": False, **cfg})
         self.camera = self.skeleton.camera
@@ -231,6 +254,16 @@ class Mapper:
             raise ValueError("Duplicate output joint names, specify a unique side prefix")
         self.limits = {n: limits for s in self.sides.values() for n, limits in s.limits.items()}
 
+        self.controller = None
+        if algorithm == "horizon":
+            if self.robot != "aviator" or self.pair is None:
+                raise ValueError("horizon requires the two AVIATOR arms and the matching MJCF")
+            from .horizon import JointMPC
+            self.controller = JointMPC(self, path.parent/cfg["collision_model"])
+            self.cached = None
+            self.control_time = 0
+            self.last_targets = {}
+
     @property
     def fallback(self):
         return self.skeleton.fallback
@@ -243,24 +276,89 @@ class Mapper:
         frame = self.skeleton.process(msg, now, clock)
         if frame is None:
             return None
-        if frame.restart:
+        return self.control(msg, frame, now)
+
+    def bridge_crossing(self, tracking, now):
+        # Work with independent wrist/elbow goals, before pair corrections.
+        # A transient disagreement may coast, but never renew the sample.
+        for key, side in self.sides.items():
+            state = tracking[key]
+            if state["arm"]:
+                self.last_targets[key] = state["arm_sample_us"], side.pending, state["clipped"]
+                continue
+            if not self.pair.crossing.active or key not in self.last_targets:
+                continue
+            if state.get("reason") not in ("TORSO_ALIGNING", "POSE_CONFLICT", "SHOULDER_JUMP"):
+                self.last_targets.pop(key)
+                continue
+            stamp, pending, clipped = self.last_targets[key]
+            if now-stamp >= 150000:
+                continue
+            side.pending = pending
+            state.update(arm=True, arm_sample_us=stamp, status="COASTING", fit="PREDICTED",
+                         source="PREDICTED", clipped=clipped, wrist_goal_m=pending[0].tolist(),
+                         prediction_ms=(now-stamp)//1000, crossing_coast=True)
+
+    def control(self, msg, frame, now):
+        if now-msg["sample_mono_us"] >= TIMEOUT_US:
+            return None
+        fresh = frame is not None
+        if fresh:
+            if frame.restart:
+                if self.pair:
+                    self.pair.reset()
+                for side in self.sides.values():
+                    side.reset()
+            stamp = msg["sample_mono_us"]
+            tracking = {name: side.update(frame.arms[name], stamp, frame.interval)
+                        for name, side in self.sides.items()}
             if self.pair:
-                self.pair.reset()
-            for side in self.sides.values():
-                side.reset()
-        stamp = msg["sample_mono_us"]
-        tracking = {name: side.update(frame.arms[name], stamp, frame.interval)
-                    for name, side in self.sides.items()}
-        if self.pair:
-            self.pair.apply(frame.palms, tracking, stamp, frame.interval)
-        positions, mimic = {}, {}
+                self.pair.crossing.observe(msg)
+                if self.controller:
+                    if frame.restart:
+                        self.last_targets.clear()
+                    self.bridge_crossing(tracking, now)
+                self.pair.apply(frame.palms, tracking, stamp, frame.interval)
+            if self.controller:
+                self.cached = frame, tracking
+        else:
+            frame, tracking = self.cached
+        if self.controller:
+            # Only rerun IK. Observations, palm association, fingers and the
+            # graph advance exactly once per source frame.
+            tracking = {key: dict(x) for key, x in tracking.items()}
+            dt = min(.015, max(.001, (now-self.control_time)*1e-6))
+            self.control_time = now
+            for key, side in self.sides.items():
+                state = tracking[key]
+                for group in ("arm", "hand"):
+                    ttl = 150000 if group == "arm" and state.get("crossing_coast") else TIMEOUT_US-15000
+                    if now-state[group+"_sample_us"] >= ttl:
+                        state[group] = False
+                if not state["arm"]:
+                    side.pending = None
+                elif side.pending is not None:
+                    side.pending = (*side.pending[:-1], dt)
         for name, side in self.sides.items():
             if side.pending is not None:
                 side.finish(tracking[name])
+        if self.pair and self.algorithm in ("coupled", "advanced", "horizon"):
+            refine(self.pair, tracking)
+        command = None
+        extra = {}
+        if self.controller:
+            command, blocked = self.controller.control(tracking, now, fresh and frame.restart)
+            extra = dict(control_mono_us=now, collision_hold=blocked,
+                         feedback_used=self.controller.feedback_used)
+        positions, mimic = {}, {}
+        offset = 0
+        for side in self.sides.values():
             for d in (side.arm, side.hand):
                 if d:
-                    d.values(d.q, side.prefix, positions, mimic)
+                    q = d.q if command is None else command[offset:offset+len(d.q)]
+                    d.values(q, side.prefix, positions, mimic)
+                    offset += len(d.q)
         return dict(robot_id=self.robot, coordinates=frame.field, reference_frame=frame.reference,
                     tracking=tracking, positions=positions,
                     mimic=mimic, motion_limits=self.limits, detected_hands=len(msg["hands"]),
-                    valid=any(s["arm"] or s["hand"] for s in tracking.values()))
+                    valid=any(s["arm"] or s["hand"] for s in tracking.values()), **extra)

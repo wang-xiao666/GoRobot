@@ -7,6 +7,7 @@ import sys
 import numpy as np
 
 from .geometry import load, matrix
+from .palms import fuse_palms
 from .stream import paired, settings
 
 JOINTS = (11, 12, 13, 14, 15, 16, 23, 24)
@@ -92,14 +93,14 @@ def fuse(rig, ka, kb, size, front, side):
 
 
 @contextmanager
-def dual_frames(path, models, variant):
+def dual_frames(path, models, variant, side_palms=False):
     from nodes.zed2i.landmarks import Landmarkers
     cfg = settings(path)
     if not cfg["extrinsics"].exists():
         raise ValueError("请先运行 ./scripts/dual_zed.sh calibrate 标定双相机")
     with ExitStack() as stack:
         stream = stack.enter_context(paired(cfg, require_both=False))
-        side = stack.enter_context(Landmarkers(variant, pose_only=True))
+        side = stack.enter_context(Landmarkers(variant, pose_only=not side_palms, side_palms=side_palms))
         pool = stack.enter_context(ThreadPoolExecutor(max_workers=1))
         print(f"Dual ZED A={cfg['front_serial']} B={cfg['side_serial']}", file=sys.stderr)
         yield detect_pairs(stream, cfg, models, side, pool)
@@ -121,12 +122,15 @@ def detect_pairs(stream, cfg, models, side, pool):
         meta = dict(front_serial=cfg["front_serial"], side_serial=cfg["side_serial"],
                     front_sensor_us=a.sensor_ns//1000, sources={}, status="FRONT_ONLY")
         if task is not None:
-            other, _ = task.result()
+            other, palms = task.result()
             fused, sources = fuse(rig, ka, kb, size, pose, other)
             meta.update(skew_ms=round((b.sensor_ns-a.sensor_ns)/1e6, 3),
                         side_sensor_us=b.sensor_ns//1000, sources=sources,
                         front_points=pose[11:17], side_points=other[11:17])
-            if sources:
+            if palms and hands:
+                hands, matches = fuse_palms(rig, ka, kb, size, hands, palms)
+                meta["fused_palms"] = matches
+            if sources or meta.get("fused_palms"):
                 pose = fused
                 meta["status"] = "FUSED"
                 # Keep the older real sample time for watchdog expiry.

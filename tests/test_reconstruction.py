@@ -75,6 +75,8 @@ class ReconstructionTests(unittest.TestCase):
         for adaptive in (False, True):
             m = Mapper(PROFILE)
             side = m.sides["left"]
+            # Measure One Euro itself before the downstream stillness gate.
+            m.skeleton.arms["left"].still.radius = 0.
             if not adaptive:
                 m.skeleton.arms["left"].body_filter.response = (1., 1.)
             rng = np.random.default_rng(887)

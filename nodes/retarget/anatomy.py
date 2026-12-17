@@ -106,9 +106,10 @@ class ShoulderIK:
         self.step = np.radians(float(cfg["max_step_deg"]))
         self.recovery_step = np.radians(float(cfg.get("recovery_step_deg", cfg["max_step_deg"])))
         self.quiet = np.radians(float(cfg.get("model_quiet_deg", 0.)))
+        self.still_wrist = np.radians(float(cfg.get("still_wrist_deg", 0.)))
         self.quiet_hz = vector(cfg.get("model_quiet_hz", [.18, .10]), 2)
         if (not 0 < self.recovery_step <= np.pi or not 0 <= self.quiet < np.pi or
-                min(self.quiet_hz) <= 0):
+                not 0 <= self.still_wrist < np.pi or min(self.quiet_hz) <= 0):
             raise ValueError("Invalid recovery step or model smoothing range")
         if np.min(speeds) <= 0 or not 0 < self.step <= np.pi:
             raise ValueError("Invalid shoulder IK speed or step limit")
@@ -319,6 +320,14 @@ class ShoulderIK:
                                              arm.continuity/weights[3], low[j], high[j])
                 state["wrist_ik"] = "LOCAL"
             if smooth and not state.get("palm_motion") and not state.get("directed_motion"):
+                # A small persistent IK residual can move the wrist for
+                # seconds after the measured palm has stopped. Suppress it
+                # before damping, never a speed-limited tracking step.
+                if (self.still_wrist and state.get("pose_still") and state.get("palm_still")
+                        and not state.get("crossing")):
+                    band = min(self.still_wrist, .4*min(step[j]))
+                    if band > 0:
+                        dq[j] -= np.clip(dq[j], -band, band)*np.clip(2.-abs(dq[j])/band, 0., 1.)
                 self.damp_model(dq[i+1:], step[i+1:], dt, self.quiet_hz[1])
             state["wrist_limited"] = bool(np.any(abs(dq[j]) > remaining[j]))
             dq[j] = np.clip(dq[j], -remaining[j], remaining[j])
@@ -327,6 +336,7 @@ class ShoulderIK:
             state["palm_error_deg"] = float(np.degrees(np.linalg.norm(cv2.Rodrigues(orientation @ r.T)[0])))
         else:
             self.wrist_pending = None
+        self.proposal = arm.q, low, high, remaining
         self.travel.append((self.elapsed, abs(dq)))
         arm.velocity = dq/dt
         arm.q = np.clip(arm.q+dq, arm.low, arm.high)
