@@ -1,0 +1,16 @@
+{
+  "shaft": {
+    "linear": [
+      840,
+      840
+    ],
+    "failed_indices": []
+  },
+  "thread": {
+    "linear": [
+      840,
+      840
+    ],
+    "failed_indices": []
+  }
+}

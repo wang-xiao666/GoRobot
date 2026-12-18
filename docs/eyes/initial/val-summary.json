@@ -1,0 +1,23 @@
+{
+  "seed": 46805319,
+  "model_sha256": "9dc46464562ec541d5467c260ed4aab3334923232563823438c8da7ae350f300",
+  "shaft": {
+    "success": 416,
+    "total": 420,
+    "rate": 0.9904761904761905,
+    "recognition": 420,
+    "failures": {
+      "visual tracking lost": 4
+    }
+  },
+  "thread": {
+    "success": 408,
+    "total": 420,
+    "rate": 0.9714285714285714,
+    "recognition": 420,
+    "failures": {
+      "visual tracking lost": 8,
+      "arm collision": 4
+    }
+  }
+}

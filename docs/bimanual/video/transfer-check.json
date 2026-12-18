@@ -1,0 +1,169 @@
+{
+  "weights_sha256": "9dc46464562ec541d5467c260ed4aab3334923232563823438c8da7ae350f300",
+  "nist_only": {
+    "shaft": 6,
+    "thread": 20
+  },
+  "nist_and_kit": {
+    "shaft": 6,
+    "thread": 20
+  },
+  "clips": [
+    {
+      "source": "ntb-20.15",
+      "expected": "shaft",
+      "nist_only": "shaft",
+      "nist_and_kit": "shaft"
+    },
+    {
+      "source": "ntb-25.25",
+      "expected": "shaft",
+      "nist_only": "shaft",
+      "nist_and_kit": "shaft"
+    },
+    {
+      "source": "ntb-29.21",
+      "expected": "shaft",
+      "nist_only": "shaft",
+      "nist_and_kit": "shaft"
+    },
+    {
+      "source": "ntb-32.82",
+      "expected": "shaft",
+      "nist_only": "shaft",
+      "nist_and_kit": "shaft"
+    },
+    {
+      "source": "ntb-36.93",
+      "expected": "shaft",
+      "nist_only": "shaft",
+      "nist_and_kit": "shaft"
+    },
+    {
+      "source": "ntb-39.8",
+      "expected": "shaft",
+      "nist_only": "shaft",
+      "nist_and_kit": "shaft"
+    },
+    {
+      "source": "kit2-0-123",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-0-353",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-1-100",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-1-325",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-2-141",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-2-347",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-3-123",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-3-337",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-4-97",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-4-243",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-5-119",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-5-330",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-6-94",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-6-271",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-7-85",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-7-241",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-8-141",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-8-336",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-9-94",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    },
+    {
+      "source": "kit2-9-255",
+      "expected": "thread",
+      "nist_only": "thread",
+      "nist_and_kit": "thread"
+    }
+  ]
+}

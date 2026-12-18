@@ -1,0 +1,444 @@
+{
+  "counts": {
+    "train": 1200,
+    "dev": 200,
+    "val": 1680
+  },
+  "disjoint": [
+    "id",
+    "sha256",
+    "prefix_sha256",
+    "diameter",
+    "offset",
+    "angles",
+    "start",
+    "bore"
+  ],
+  "policy_sha256": "1efe0ef69c2979322c552118e5e23b3a112493c25099d35ffe9b04430fad235a",
+  "shaft": {
+    "successes": 840,
+    "total": 840,
+    "rate": 1.0,
+    "wilson95": [
+      0.9954474868269118,
+      1.0
+    ],
+    "failures": {},
+    "diameter": {
+      "7": {
+        "successes": 140,
+        "total": 140,
+        "rate": 1.0,
+        "wilson95": [
+          0.9732928443510084,
+          1.0
+        ],
+        "failures": {}
+      },
+      "9": {
+        "successes": 140,
+        "total": 140,
+        "rate": 1.0,
+        "wilson95": [
+          0.9732928443510084,
+          1.0
+        ],
+        "failures": {}
+      },
+      "11": {
+        "successes": 140,
+        "total": 140,
+        "rate": 1.0,
+        "wilson95": [
+          0.9732928443510084,
+          1.0
+        ],
+        "failures": {}
+      },
+      "13": {
+        "successes": 140,
+        "total": 140,
+        "rate": 1.0,
+        "wilson95": [
+          0.9732928443510084,
+          1.0
+        ],
+        "failures": {}
+      },
+      "15": {
+        "successes": 140,
+        "total": 140,
+        "rate": 1.0,
+        "wilson95": [
+          0.9732928443510084,
+          1.0
+        ],
+        "failures": {}
+      },
+      "16.5": {
+        "successes": 140,
+        "total": 140,
+        "rate": 1.0,
+        "wilson95": [
+          0.9732928443510084,
+          1.0
+        ],
+        "failures": {}
+      }
+    },
+    "offset": {
+      "10": {
+        "successes": 120,
+        "total": 120,
+        "rate": 1.0,
+        "wilson95": [
+          0.9689797289440706,
+          1.0
+        ],
+        "failures": {}
+      },
+      "13": {
+        "successes": 120,
+        "total": 120,
+        "rate": 1.0,
+        "wilson95": [
+          0.9689797289440706,
+          1.0
+        ],
+        "failures": {}
+      },
+      "17": {
+        "successes": 120,
+        "total": 120,
+        "rate": 1.0,
+        "wilson95": [
+          0.9689797289440706,
+          1.0
+        ],
+        "failures": {}
+      },
+      "19": {
+        "successes": 120,
+        "total": 120,
+        "rate": 1.0,
+        "wilson95": [
+          0.9689797289440706,
+          1.0
+        ],
+        "failures": {}
+      },
+      "22": {
+        "successes": 120,
+        "total": 120,
+        "rate": 1.0,
+        "wilson95": [
+          0.9689797289440706,
+          1.0
+        ],
+        "failures": {}
+      },
+      "25": {
+        "successes": 120,
+        "total": 120,
+        "rate": 1.0,
+        "wilson95": [
+          0.9689797289440706,
+          1.0
+        ],
+        "failures": {}
+      },
+      "28": {
+        "successes": 120,
+        "total": 120,
+        "rate": 1.0,
+        "wilson95": [
+          0.9689797289440706,
+          1.0
+        ],
+        "failures": {}
+      }
+    },
+    "angles": {
+      "0": {
+        "successes": 18,
+        "total": 18,
+        "rate": 1.0,
+        "wilson95": [
+          0.8241154494176252,
+          1.0
+        ],
+        "failures": {}
+      },
+      "4": {
+        "successes": 100,
+        "total": 100,
+        "rate": 1.0,
+        "wilson95": [
+          0.9630051925239981,
+          0.9999999999999999
+        ],
+        "failures": {}
+      },
+      "8": {
+        "successes": 161,
+        "total": 161,
+        "rate": 1.0,
+        "wilson95": [
+          0.9766952031526023,
+          1.0
+        ],
+        "failures": {}
+      },
+      "12": {
+        "successes": 241,
+        "total": 241,
+        "rate": 1.0,
+        "wilson95": [
+          0.9843098558414908,
+          0.9999999999999999
+        ],
+        "failures": {}
+      },
+      "16": {
+        "successes": 320,
+        "total": 320,
+        "rate": 1.0,
+        "wilson95": [
+          0.9881374103882884,
+          0.9999999999999999
+        ],
+        "failures": {}
+      }
+    }
+  },
+  "thread": {
+    "successes": 825,
+    "total": 840,
+    "rate": 0.9821428571428571,
+    "wilson95": [
+      0.9707467519869393,
+      0.9891490388818682
+    ],
+    "failures": {
+      "interference": 15
+    },
+    "diameter": {
+      "7": {
+        "successes": 138,
+        "total": 140,
+        "rate": 0.9857142857142858,
+        "wilson95": [
+          0.9494108358295452,
+          0.996073641540006
+        ],
+        "failures": {
+          "interference": 2
+        }
+      },
+      "9": {
+        "successes": 139,
+        "total": 140,
+        "rate": 0.9928571428571429,
+        "wilson95": [
+          0.9606506328243919,
+          0.9987380280358878
+        ],
+        "failures": {
+          "interference": 1
+        }
+      },
+      "11": {
+        "successes": 138,
+        "total": 140,
+        "rate": 0.9857142857142858,
+        "wilson95": [
+          0.9494108358295452,
+          0.996073641540006
+        ],
+        "failures": {
+          "interference": 2
+        }
+      },
+      "13": {
+        "successes": 136,
+        "total": 140,
+        "rate": 0.9714285714285714,
+        "wilson95": [
+          0.928841706594433,
+          0.9888344037936607
+        ],
+        "failures": {
+          "interference": 4
+        }
+      },
+      "15": {
+        "successes": 138,
+        "total": 140,
+        "rate": 0.9857142857142858,
+        "wilson95": [
+          0.9494108358295452,
+          0.996073641540006
+        ],
+        "failures": {
+          "interference": 2
+        }
+      },
+      "16.5": {
+        "successes": 136,
+        "total": 140,
+        "rate": 0.9714285714285714,
+        "wilson95": [
+          0.928841706594433,
+          0.9888344037936607
+        ],
+        "failures": {
+          "interference": 4
+        }
+      }
+    },
+    "offset": {
+      "10": {
+        "successes": 118,
+        "total": 120,
+        "rate": 0.9833333333333333,
+        "wilson95": [
+          0.9412628731870861,
+          0.9954175314588486
+        ],
+        "failures": {
+          "interference": 2
+        }
+      },
+      "13": {
+        "successes": 117,
+        "total": 120,
+        "rate": 0.975,
+        "wilson95": [
+          0.9290687625956524,
+          0.9914619799012145
+        ],
+        "failures": {
+          "interference": 3
+        }
+      },
+      "17": {
+        "successes": 118,
+        "total": 120,
+        "rate": 0.9833333333333333,
+        "wilson95": [
+          0.9412628731870861,
+          0.9954175314588486
+        ],
+        "failures": {
+          "interference": 2
+        }
+      },
+      "19": {
+        "successes": 120,
+        "total": 120,
+        "rate": 1.0,
+        "wilson95": [
+          0.9689797289440706,
+          1.0
+        ],
+        "failures": {}
+      },
+      "22": {
+        "successes": 118,
+        "total": 120,
+        "rate": 0.9833333333333333,
+        "wilson95": [
+          0.9412628731870861,
+          0.9954175314588486
+        ],
+        "failures": {
+          "interference": 2
+        }
+      },
+      "25": {
+        "successes": 116,
+        "total": 120,
+        "rate": 0.9666666666666667,
+        "wilson95": [
+          0.9174184205147198,
+          0.9869626598330794
+        ],
+        "failures": {
+          "interference": 4
+        }
+      },
+      "28": {
+        "successes": 118,
+        "total": 120,
+        "rate": 0.9833333333333333,
+        "wilson95": [
+          0.9412628731870861,
+          0.9954175314588486
+        ],
+        "failures": {
+          "interference": 2
+        }
+      }
+    },
+    "angles": {
+      "0": {
+        "successes": 11,
+        "total": 11,
+        "rate": 1.0,
+        "wilson95": [
+          0.7411599827511859,
+          1.0
+        ],
+        "failures": {}
+      },
+      "4": {
+        "successes": 67,
+        "total": 68,
+        "rate": 0.9852941176470589,
+        "wilson95": [
+          0.9212883963845384,
+          0.9973993833976493
+        ],
+        "failures": {
+          "interference": 1
+        }
+      },
+      "8": {
+        "successes": 181,
+        "total": 183,
+        "rate": 0.9890710382513661,
+        "wilson95": [
+          0.9610329468861112,
+          0.996997812859042
+        ],
+        "failures": {
+          "interference": 2
+        }
+      },
+      "12": {
+        "successes": 224,
+        "total": 227,
+        "rate": 0.986784140969163,
+        "wilson95": [
+          0.9618709347551736,
+          0.9954955017969903
+        ],
+        "failures": {
+          "interference": 3
+        }
+      },
+      "16": {
+        "successes": 342,
+        "total": 351,
+        "rate": 0.9743589743589743,
+        "wilson95": [
+          0.9519940678069952,
+          0.9864528335709716
+        ],
+        "failures": {
+          "interference": 9
+        }
+      }
+    }
+  }
+}

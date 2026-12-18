@@ -1,0 +1,17 @@
+{
+  "seed": 25480937,
+  "explicit_task": {
+    "shaft": {
+      "success": 840,
+      "total": 840,
+      "rate": 1.0,
+      "failures": {}
+    },
+    "thread": {
+      "success": 840,
+      "total": 840,
+      "rate": 1.0,
+      "failures": {}
+    }
+  }
+}

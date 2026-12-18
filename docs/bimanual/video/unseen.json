@@ -1,0 +1,163 @@
+{
+  "seed": 77432934,
+  "model_sha256": "9dc46464562ec541d5467c260ed4aab3334923232563823438c8da7ae350f300",
+  "gate_sha256": "0e5f69bdeaa23c033a757991c5e9d53abfd9565d1ce9e954a25d2804f5548b4b",
+  "kit_reach_decisions": [
+    "abstain",
+    "thread",
+    "abstain",
+    "thread",
+    "abstain",
+    "abstain",
+    "abstain",
+    "thread",
+    "abstain",
+    "thread"
+  ],
+  "demonstrations": [
+    {
+      "source": "ntb-29.21",
+      "decision": "shaft"
+    },
+    {
+      "source": "ntb-39.8",
+      "decision": "shaft"
+    },
+    {
+      "source": "kit5-0-125",
+      "decision": "thread",
+      "score": 6.460225878424487,
+      "readiness": 3.651135359938757
+    },
+    {
+      "source": "kit5-0-308",
+      "decision": "thread",
+      "score": 8.761078217431077,
+      "readiness": 4.047705548528405
+    },
+    {
+      "source": "kit5-1-115",
+      "decision": "thread",
+      "score": 5.397732725640671,
+      "readiness": 4.172492817306525
+    },
+    {
+      "source": "kit5-1-278",
+      "decision": "thread",
+      "score": 4.093118080263744,
+      "readiness": 4.480076582481244
+    },
+    {
+      "source": "kit5-2-95",
+      "decision": "thread",
+      "score": 3.5396042340696585,
+      "readiness": 4.610824847931457
+    },
+    {
+      "source": "kit5-2-223",
+      "decision": "thread",
+      "score": 4.938201879178587,
+      "readiness": 4.30368577743697
+    },
+    {
+      "source": "kit5-3-135",
+      "decision": "thread",
+      "score": 4.756714767473918,
+      "readiness": 4.16965165481605
+    },
+    {
+      "source": "kit5-3-299",
+      "decision": "thread",
+      "score": 5.637501812984059,
+      "readiness": 5.0048665113849555
+    },
+    {
+      "source": "kit5-4-114",
+      "decision": "thread",
+      "score": 4.434950623919746,
+      "readiness": 3.7713990651589286
+    },
+    {
+      "source": "kit5-4-296",
+      "decision": "thread",
+      "score": 5.4206560917646875,
+      "readiness": 3.999666401635082
+    },
+    {
+      "source": "kit5-5-121",
+      "decision": "thread",
+      "score": 4.096221012012794,
+      "readiness": 3.675181481337961
+    },
+    {
+      "source": "kit5-5-274",
+      "decision": "thread",
+      "score": 5.11072793726797,
+      "readiness": 3.65698852882072
+    },
+    {
+      "source": "kit5-6-111",
+      "decision": "thread",
+      "score": 4.004944683591467,
+      "readiness": 3.4627166685963218
+    },
+    {
+      "source": "kit5-6-286",
+      "decision": "thread",
+      "score": 6.618332060560854,
+      "readiness": 4.561569428259411
+    },
+    {
+      "source": "kit5-7-118",
+      "decision": "thread",
+      "score": 4.721248010872301,
+      "readiness": 4.8976690092099515
+    },
+    {
+      "source": "kit5-7-295",
+      "decision": "thread",
+      "score": 5.338199099753979,
+      "readiness": 3.3871685695581215
+    },
+    {
+      "source": "kit5-8-119",
+      "decision": "thread",
+      "score": 4.54923306710592,
+      "readiness": 4.136272899185266
+    },
+    {
+      "source": "kit5-8-294",
+      "decision": "thread",
+      "score": 5.51934929857664,
+      "readiness": 4.737127886306755
+    },
+    {
+      "source": "kit5-9-147",
+      "decision": "thread",
+      "score": 9.28932366442687,
+      "readiness": 4.116331245264998
+    },
+    {
+      "source": "kit5-9-356",
+      "decision": "thread",
+      "score": 6.029243030844749,
+      "readiness": 4.42275276650619
+    }
+  ],
+  "paired": {
+    "shaft": {
+      "success": 60,
+      "total": 60,
+      "rate": 1.0,
+      "failures": {}
+    },
+    "thread": {
+      "success": 59,
+      "total": 60,
+      "rate": 0.9833333333333333,
+      "failures": {
+        "rotation": 1
+      }
+    }
+  }
+}

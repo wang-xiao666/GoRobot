@@ -1,0 +1,23 @@
+{
+  "train": {
+    "nist17.mp4": 2335,
+    "take_0": 322,
+    "take_1": 323,
+    "take_2": 356,
+    "take_3": 315,
+    "take_4": 316,
+    "take_5": 313,
+    "take_6": 372,
+    "take_7": 335
+  },
+  "test": {
+    "ntb.mp4": 6898,
+    "take_8": 368,
+    "take_9": 315
+  },
+  "overlap": 0,
+  "nist22_transport_mae": 0.13214629951895968,
+  "nist22_linear_mae": 0.15127727901493793,
+  "kit_reach_mae": 0.022317507432794724,
+  "kit_linear_mae": 0.08246657034087736
+}

@@ -1,0 +1,88 @@
+{
+  "seed": 3197753,
+  "model_sha256": "9cadcdce24c817323c22f376c793be16ccb9133a59c1b4cf21886722e964d9bb",
+  "demonstrations": [
+    {
+      "name": "ntb-20.15",
+      "sha256": "92157b624466435803932477ecef9a3643169cb22c11e8a96241626383c14ed3",
+      "score": -4.523156740895857,
+      "decision": "shaft"
+    },
+    {
+      "name": "ntb-25.25",
+      "sha256": "9378c23bfc96aa701d44889a60b6792f76b0c06b03283c7812746f83f76219ac",
+      "score": -5.237312758161533,
+      "decision": "shaft"
+    },
+    {
+      "name": "ntb-32.82",
+      "sha256": "67051b79b88f60b9d0e6a9265cdd54f150e127bcd7844b42192bf0567c2ddf15",
+      "score": -3.750709159552258,
+      "decision": "shaft"
+    },
+    {
+      "name": "ntb-36.93",
+      "sha256": "87764c938d4fc1ff7cabc612c866e82f36474aa42e56ac7d371c791cc368cd5d",
+      "score": -4.227773962776348,
+      "decision": "shaft"
+    },
+    {
+      "name": "take-8-65",
+      "sha256": "0475aac87e8b14c8595f23646cfd7bb747e5f917ee7c1142f9b3e67694b0a169",
+      "score": 0.777385122889152,
+      "decision": "thread"
+    },
+    {
+      "name": "take-8-212",
+      "sha256": "9b2cdad2dea558722fe16726a5bb36dbfbad2e73d812498a2c2906992ddd2d8f",
+      "score": 4.2143054273552,
+      "decision": "thread"
+    },
+    {
+      "name": "take-9-51",
+      "sha256": "e7d2a9deebce4ffad4294a524f399fb71563f9703a8be0bd18d05c5b920e26b2",
+      "score": -0.4187213907234604,
+      "decision": "shaft"
+    },
+    {
+      "name": "take-9-175",
+      "sha256": "aa224018ff6b424185c7606d5704f36960a09ef1a3cfbf3ded5282a38b5285fe",
+      "score": -0.4130390032718374,
+      "decision": "shaft"
+    }
+  ],
+  "paired": {
+    "shaft": {
+      "success": 840,
+      "total": 840,
+      "rate": 1.0,
+      "failures": {}
+    },
+    "thread": {
+      "success": 415,
+      "total": 840,
+      "rate": 0.49404761904761907,
+      "failures": {
+        "rotation": 425
+      }
+    }
+  },
+  "swapped": {
+    "shaft": {
+      "success": 20,
+      "total": 40,
+      "rate": 0.5,
+      "failures": {
+        "depth": 20
+      }
+    },
+    "thread": {
+      "success": 0,
+      "total": 40,
+      "rate": 0.0,
+      "failures": {
+        "rotation": 40
+      }
+    }
+  }
+}

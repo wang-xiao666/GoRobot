@@ -1,0 +1,49 @@
+{
+  "shaft": {
+    "mismatched_video": {
+      "successes": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson95": [
+        0.0,
+        0.03699480747600191
+      ],
+      "failures": {
+        "angle": 90,
+        "no engagement": 5,
+        "unreachable": 4,
+        "interference": 1
+      }
+    }
+  },
+  "thread": {
+    "mismatched_video": {
+      "successes": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson95": [
+        0.0,
+        0.03699480747600191
+      ],
+      "failures": {
+        "angle": 85,
+        "unreachable": 8,
+        "no engagement": 5,
+        "self collision": 1,
+        "interference": 1
+      }
+    },
+    "reverse_spin": {
+      "successes": 0,
+      "total": 100,
+      "rate": 0.0,
+      "wilson95": [
+        0.0,
+        0.03699480747600191
+      ],
+      "failures": {
+        "interference": 100
+      }
+    }
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "seed": 25480937,
+  "model_sha256": "9dc46464562ec541d5467c260ed4aab3334923232563823438c8da7ae350f300",
+  "demonstrations": [
+    {
+      "name": "ntb-20.15",
+      "sha256": "92157b624466435803932477ecef9a3643169cb22c11e8a96241626383c14ed3",
+      "score": -3.0139622942330604,
+      "readiness": 2.102667549680389,
+      "decision": "shaft"
+    },
+    {
+      "name": "ntb-25.25",
+      "sha256": "9378c23bfc96aa701d44889a60b6792f76b0c06b03283c7812746f83f76219ac",
+      "score": -3.934376247002806,
+      "readiness": 1.2148592626049917,
+      "decision": "shaft"
+    },
+    {
+      "name": "ntb-29.21",
+      "sha256": "1fb742065f1360d9690b77b399d5b44af0721185f2944bbdbaa6cb9d3bbcb00d",
+      "score": -5.216038865189253,
+      "readiness": 1.660969733452407,
+      "decision": "shaft"
+    },
+    {
+      "name": "ntb-32.82",
+      "sha256": "67051b79b88f60b9d0e6a9265cdd54f150e127bcd7844b42192bf0567c2ddf15",
+      "score": -2.4085483840847335,
+      "readiness": 3.822586288559163,
+      "decision": "shaft"
+    },
+    {
+      "name": "ntb-36.93",
+      "sha256": "87764c938d4fc1ff7cabc612c866e82f36474aa42e56ac7d371c791cc368cd5d",
+      "score": -3.0539157075709706,
+      "readiness": 4.8506386052272035,
+      "decision": "shaft"
+    },
+    {
+      "name": "ntb-39.8",
+      "sha256": "fae74a1b2fc38b161a1bc63e12f2fe8526594df35bf2d690836ade370faa60c3",
+      "score": -0.598634406186461,
+      "readiness": 2.2674569974268066,
+      "decision": "shaft"
+    },
+    {
+      "name": "kit2-0-123",
+      "sha256": "2345f509e0f3dcf2d4827031fcd5688f97e7074b174f154d487a2ac1455584b7",
+      "score": 2.5177341347417688,
+      "readiness": 2.8410924660540395,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-0-353",
+      "sha256": "e7bf9ee650b72d4fabebf4ad4b643d2ef265811a209e1554f005be53e282a502",
+      "score": 9.386688411880794,
+      "readiness": 3.4967102232392984,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-1-100",
+      "sha256": "2ab1a17de8ff7b64192b6d9ab86040eca85cb9fe8987c220e569cbaaeff383b4",
+      "score": 5.36729167712738,
+      "readiness": 3.716535745262977,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-1-325",
+      "sha256": "96d36e3e95c7a66e57928172b98997f7448a43c1d3494908d2edf513935a4a9a",
+      "score": 8.439186279030281,
+      "readiness": 3.6251951029556286,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-2-141",
+      "sha256": "341e47f0f5636a0e8612fa5077de7183597950c36cac28c0aa36c71f0a306b5d",
+      "score": 9.276431768753941,
+      "readiness": 4.353244213149794,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-2-347",
+      "sha256": "07eec794d7cd04ca33a18a29d8c4fd9edf2b3bf4ad0b4b28e03b1853cf4da732",
+      "score": 9.023329703388011,
+      "readiness": 4.255312403716055,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-3-123",
+      "sha256": "3eee2d22ed7866e77522ad8d82fa0201e01d8084a29ce6997dc57b2555e458bc",
+      "score": 7.33449009934315,
+      "readiness": 3.653836335545348,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-3-337",
+      "sha256": "5bddd8dfa6444992a3f48bcf31d01d8868cac6d445daa3a320c2a5e93b09a4a1",
+      "score": 9.434231656339865,
+      "readiness": 3.972146574597182,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-4-97",
+      "sha256": "70e1c932d0a4c7cca93c573b51e307dcbb2311607c9b8d3bc73fe8cb3205a4b7",
+      "score": 6.22198619463319,
+      "readiness": 3.4134455913977426,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-4-243",
+      "sha256": "f7dc577fd8f71c01e7ac9d60b4450a8f587b4159edb54ff76306503cf7f0737b",
+      "score": 7.1284693758712665,
+      "readiness": 3.6881480534977644,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-5-119",
+      "sha256": "5f7a027f4d85f2b6eea47b260b1727cfa080e6bb2f94e2e74df5059685ed5e11",
+      "score": 4.314323814857191,
+      "readiness": 2.8618235613714074,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-5-330",
+      "sha256": "25c4aa9f056f330f94c596e6d7029c3b1f0d1537670af7b645ed8753e9657338",
+      "score": 9.711819083506304,
+      "readiness": 3.6439744325912535,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-6-94",
+      "sha256": "4dd76e4a2d3fa4659d21279dab45c69662ed84fe636e90cf6a9b8e13b6896672",
+      "score": 4.07574320669197,
+      "readiness": 3.267986172099886,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-6-271",
+      "sha256": "10dce80d64254b7084a9dbf3211f834ae7d782ad7166b09114a38f22fc0d29c2",
+      "score": 9.220187271094598,
+      "readiness": 3.9639424916639916,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-7-85",
+      "sha256": "c73e311877c560db7a0a22476ae63616b4cd4506bab49b03385c9de178542ad3",
+      "score": 8.36958769903403,
+      "readiness": 3.768919813865759,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-7-241",
+      "sha256": "acaef4d7064f472a90abf4154551c2a4d389bb00bc350def95112c01e68bb381",
+      "score": 8.57869906535803,
+      "readiness": 3.626042724512179,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-8-141",
+      "sha256": "765c1aab859fb0b6fdb5a56b03eaa5908a548c0e627ad0177fb57fafaf3c232d",
+      "score": 8.727928355832727,
+      "readiness": 3.9183744127908913,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-8-336",
+      "sha256": "8213575799038af5f46b646f028df9bf91a370399eea94b5cffc056c193752f4",
+      "score": 8.67127930985206,
+      "readiness": 3.698777866384817,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-9-94",
+      "sha256": "6cf059a17388c65c557039e31d836c9138bf3e1f11284a3a5962e7ff69b9de91",
+      "score": 7.3395995975686725,
+      "readiness": 4.701858718789879,
+      "decision": "thread"
+    },
+    {
+      "name": "kit2-9-255",
+      "sha256": "0a4d9e637c6e8e1f91b7d5138e96203fb12477cf0319fc38c66cc29ca77e7e6d",
+      "score": 6.7706467303482105,
+      "readiness": 6.939419150594672,
+      "decision": "thread"
+    }
+  ],
+  "kit_reach_decisions": [
+    "abstain",
+    "abstain",
+    "abstain",
+    "abstain",
+    "abstain",
+    "abstain",
+    "abstain",
+    "abstain",
+    "abstain",
+    "abstain"
+  ],
+  "gate_sha256": "0e5f69bdeaa23c033a757991c5e9d53abfd9565d1ce9e954a25d2804f5548b4b",
+  "paired": {
+    "shaft": {
+      "success": 840,
+      "total": 840,
+      "rate": 1.0,
+      "failures": {}
+    },
+    "thread": {
+      "success": 830,
+      "total": 840,
+      "rate": 0.9880952380952381,
+      "failures": {
+        "rotation": 10
+      }
+    }
+  },
+  "swapped": {
+    "shaft": {
+      "success": 0,
+      "total": 40,
+      "rate": 0.0,
+      "failures": {
+        "depth": 40
+      }
+    },
+    "thread": {
+      "success": 0,
+      "total": 40,
+      "rate": 0.0,
+      "failures": {
+        "rotation": 40
+      }
+    }
+  }
+}

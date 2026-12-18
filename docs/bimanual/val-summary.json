@@ -1,0 +1,17 @@
+{
+  "model_sha256": "35df5c22be2ce25923a89d969baec455548f4337321dffe7d460265cf1fe9397",
+  "shaft": {
+    "success": 840,
+    "total": 840,
+    "rate": 1.0,
+    "failures": {}
+  },
+  "thread": {
+    "success": 839,
+    "total": 840,
+    "rate": 0.9988095238095238,
+    "failures": {
+      "rotation": 1
+    }
+  }
+}

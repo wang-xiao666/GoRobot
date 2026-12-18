@@ -1,0 +1,17 @@
+{
+  "train": {
+    "frames": 69600,
+    "distinct": 69600,
+    "overlap_with_earlier": 0
+  },
+  "dev": {
+    "frames": 1000,
+    "distinct": 1000,
+    "overlap_with_earlier": 0
+  },
+  "val": {
+    "frames": 8400,
+    "distinct": 8400,
+    "overlap_with_earlier": 0
+  }
+}

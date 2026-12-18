@@ -1,0 +1,788 @@
+{
+  "sha256": "f13f4d9f9b5e3bb612cdf16364938287657802275f2e146613f848c4b937979a",
+  "unique": 1680,
+  "shaft": {
+    "groups": {
+      "diameter_mm": {
+        "7": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        },
+        "9": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        },
+        "11": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        },
+        "13": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        },
+        "15": {
+          "passed": 139,
+          "total": 140,
+          "rate": 0.9928571428571429
+        },
+        "16.5": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        }
+      },
+      "offset_mm": {
+        "10": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "13": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "17": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "19": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "22": {
+          "passed": 119,
+          "total": 120,
+          "rate": 0.9916666666666667
+        },
+        "25": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "28": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        }
+      },
+      "angle_deg": {
+        "-16": {
+          "passed": 91,
+          "total": 92,
+          "rate": 0.9891304347826086
+        },
+        "-12": {
+          "passed": 86,
+          "total": 86,
+          "rate": 1.0
+        },
+        "-8": {
+          "passed": 74,
+          "total": 74,
+          "rate": 1.0
+        },
+        "-4": {
+          "passed": 92,
+          "total": 92,
+          "rate": 1.0
+        },
+        "0": {
+          "passed": 192,
+          "total": 192,
+          "rate": 1.0
+        },
+        "4": {
+          "passed": 74,
+          "total": 74,
+          "rate": 1.0
+        },
+        "8": {
+          "passed": 62,
+          "total": 62,
+          "rate": 1.0
+        },
+        "12": {
+          "passed": 90,
+          "total": 90,
+          "rate": 1.0
+        },
+        "16": {
+          "passed": 78,
+          "total": 78,
+          "rate": 1.0
+        }
+      },
+      "tilt_deg": {
+        "-16": {
+          "passed": 104,
+          "total": 104,
+          "rate": 1.0
+        },
+        "-12": {
+          "passed": 81,
+          "total": 81,
+          "rate": 1.0
+        },
+        "-8": {
+          "passed": 70,
+          "total": 70,
+          "rate": 1.0
+        },
+        "-4": {
+          "passed": 80,
+          "total": 80,
+          "rate": 1.0
+        },
+        "0": {
+          "passed": 168,
+          "total": 168,
+          "rate": 1.0
+        },
+        "4": {
+          "passed": 89,
+          "total": 89,
+          "rate": 1.0
+        },
+        "8": {
+          "passed": 88,
+          "total": 88,
+          "rate": 1.0
+        },
+        "12": {
+          "passed": 78,
+          "total": 79,
+          "rate": 0.9873417721518988
+        },
+        "16": {
+          "passed": 81,
+          "total": 81,
+          "rate": 1.0
+        }
+      },
+      "diameter_offset": {
+        "11 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 22": {
+          "passed": 19,
+          "total": 20,
+          "rate": 0.95
+        },
+        "15 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        }
+      }
+    },
+    "measured": 840,
+    "max_diameter_error_mm": 0.10000000000000142
+  },
+  "thread": {
+    "groups": {
+      "diameter_mm": {
+        "7": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        },
+        "9": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        },
+        "11": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        },
+        "13": {
+          "passed": 140,
+          "total": 140,
+          "rate": 1.0
+        },
+        "15": {
+          "passed": 139,
+          "total": 140,
+          "rate": 0.9928571428571429
+        },
+        "16.5": {
+          "passed": 139,
+          "total": 140,
+          "rate": 0.9928571428571429
+        }
+      },
+      "offset_mm": {
+        "10": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "13": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "17": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "19": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "22": {
+          "passed": 119,
+          "total": 120,
+          "rate": 0.9916666666666667
+        },
+        "25": {
+          "passed": 120,
+          "total": 120,
+          "rate": 1.0
+        },
+        "28": {
+          "passed": 119,
+          "total": 120,
+          "rate": 0.9916666666666667
+        }
+      },
+      "angle_deg": {
+        "-16": {
+          "passed": 91,
+          "total": 92,
+          "rate": 0.9891304347826086
+        },
+        "-12": {
+          "passed": 86,
+          "total": 86,
+          "rate": 1.0
+        },
+        "-8": {
+          "passed": 74,
+          "total": 74,
+          "rate": 1.0
+        },
+        "-4": {
+          "passed": 92,
+          "total": 92,
+          "rate": 1.0
+        },
+        "0": {
+          "passed": 191,
+          "total": 192,
+          "rate": 0.9947916666666666
+        },
+        "4": {
+          "passed": 74,
+          "total": 74,
+          "rate": 1.0
+        },
+        "8": {
+          "passed": 62,
+          "total": 62,
+          "rate": 1.0
+        },
+        "12": {
+          "passed": 90,
+          "total": 90,
+          "rate": 1.0
+        },
+        "16": {
+          "passed": 78,
+          "total": 78,
+          "rate": 1.0
+        }
+      },
+      "tilt_deg": {
+        "-16": {
+          "passed": 103,
+          "total": 104,
+          "rate": 0.9903846153846154
+        },
+        "-12": {
+          "passed": 81,
+          "total": 81,
+          "rate": 1.0
+        },
+        "-8": {
+          "passed": 70,
+          "total": 70,
+          "rate": 1.0
+        },
+        "-4": {
+          "passed": 80,
+          "total": 80,
+          "rate": 1.0
+        },
+        "0": {
+          "passed": 168,
+          "total": 168,
+          "rate": 1.0
+        },
+        "4": {
+          "passed": 89,
+          "total": 89,
+          "rate": 1.0
+        },
+        "8": {
+          "passed": 88,
+          "total": 88,
+          "rate": 1.0
+        },
+        "12": {
+          "passed": 78,
+          "total": 79,
+          "rate": 0.9873417721518988
+        },
+        "16": {
+          "passed": 81,
+          "total": 81,
+          "rate": 1.0
+        }
+      },
+      "diameter_offset": {
+        "11 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "11 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "13 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 22": {
+          "passed": 19,
+          "total": 20,
+          "rate": 0.95
+        },
+        "15 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "15 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "16.5 / 28": {
+          "passed": 19,
+          "total": 20,
+          "rate": 0.95
+        },
+        "7 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "7 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 10": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 13": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 17": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 19": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 22": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 25": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        },
+        "9 / 28": {
+          "passed": 20,
+          "total": 20,
+          "rate": 1.0
+        }
+      },
+      "pitch_mm": {
+        "1.5": {
+          "passed": 188,
+          "total": 189,
+          "rate": 0.9947089947089947
+        },
+        "1.7": {
+          "passed": 216,
+          "total": 217,
+          "rate": 0.9953917050691244
+        },
+        "2.0": {
+          "passed": 224,
+          "total": 224,
+          "rate": 1.0
+        },
+        "2.4": {
+          "passed": 210,
+          "total": 210,
+          "rate": 1.0
+        }
+      }
+    },
+    "measured": 840,
+    "max_pitch_error_mm": 0.003755868544601082
+  }
+}

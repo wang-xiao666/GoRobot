@@ -4,6 +4,26 @@ GoRobot 使用 AVIATOR 的 MuJoCo 3.4.0 双臂和双手物理场景。ZED 2i 节
 
 ![双臂初始位姿](docs/home.png)
 
+## 双臂双手自主装配
+
+在项目根目录运行 `./scripts/eyes.sh` 打开仿真。双臂从统一的待机姿态出发，根据两路 RGB 画面判断光轴或螺纹，自动抓住工具、对准并插入或旋拧。运行时无需提供示范或指定任务。右边两幅图显示控制器实际收到的最近一次相机采样。
+
+运行 `./scripts/eyes.sh evaluate val --show` 观看并记录验证，或用 `./scripts/eyes.sh evaluate val --workers 6` 并行计算。真人录像用于学习动作，工件辨识和定位使用标定、光学标记与几何算法。在带标记、导向和棘轮的 MuJoCo 工位上，独立验证轴孔装配通过 839/840，螺纹旋拧通过 838/840。尚未进行实机验证。[操作与验证说明](docs/eyes/README.md) · [双臂回放](docs/eyes/validation.mp4) · [逐例结果](docs/eyes/val.jsonl)
+
+## 旧版双臂装配与输入示范
+
+运行 `./scripts/bimanual.sh` 即可观看两台 AR5 与两只 RH56E2 在 MuJoCo 中交替验证轴孔装配和螺纹旋拧。运行 `./scripts/bimanual.sh evaluate val --show` 可同步记录全量结果。
+
+模型根据真人示范选择插入或旋拧，预测横向位移和右腕摆幅。夹具、手指目标、轴向行程、逆运动学和反馈控制仍由程序提供。左下角显示输入视频和模型选择。详见[训练与验证说明](docs/bimanual/video/README.md)、[正常示范](docs/bimanual/video/paired.mp4)和[交换示范](docs/bimanual/video/swapped.mp4)。[旧版时序对照](docs/bimanual/README.md)由程序指定任务。
+
+## 旧版单臂合成视频实验
+
+[轴孔装配和螺纹旋拧](docs/assembly/README.md)使用独立的 AR5 右臂仿真工位、带定位环的双视角合成视频和法兰电动主轴。独立验证的轨迹几何通过率分别为 840/840 和 825/840。详见[模型执行回放](docs/assembly/val-replay.mp4)及[分组验证结果](docs/assembly/val-summary.json)。尚未验证实机接触和拧紧扭矩。
+
+运行 `./scripts/assembly.sh evaluate build/assembly val --show` 查看实时双视图仿真。空格暂停，`+` / `-` 调速，`N` 快进本例，`Esc` 关闭窗口并后台完成验证。只计算结果时使用 `--headless`。
+
+运行 `./scripts/assembly.sh infer docs/assembly/val-thread-72631-00003.mp4 thread build/thread.csv` 可使用已训练模型输出相对动作。该命令不会启动硬件或改动遥操作配置。
+
 ## 本机启动
 
 在项目根目录运行。终端一启动独立 ZMQ 总线和仿真。
